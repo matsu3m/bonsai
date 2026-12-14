@@ -31,7 +31,7 @@
     "./lefthook/ja-style.yml": "./configs/lefthook/ja-style.yml"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "prepack": "npm run build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
