@@ -18,6 +18,9 @@ try {
   const archive = execFileSync("npm", ["pack", "--ignore-scripts", "--silent", "--pack-destination", root], { encoding: "utf8" }).trim();
   mkdirSync(pack, { recursive: true });
   execFileSync("tar", ["-xzf", join(root, archive), "-C", pack, "--strip-components=1"]);
+  for (const file of ["LICENSE", "README.md"]) {
+    assert.equal(readFileSync(join(pack, file), "utf8"), readFileSync(resolve("../..", file), "utf8"));
+  }
   for (const name of ["smol-toml", "yaml", "oxlint"]) {
     symlinkSync(resolve("node_modules", name), join(root, "node_modules", name), "dir");
   }

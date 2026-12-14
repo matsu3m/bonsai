@@ -1,0 +1,140 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency: ${{ github.workflow }}
+
+permissions: {}
+
+jobs:
+  pack:
+    name: Test and pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      node-version: ${{ steps.version.outputs.node-version }}
+      previous-tag: ${{ steps.version.outputs.previous-tag }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Check branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Select the main branch to publish."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: "2026.11.14"
+          install_args: --locked
+          cache: false
+      - name: Bump package version
+        id: version
+        working-directory: seeds/npm
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          case "$BUMP" in
+            patch|minor|major) ;;
+            *) exit 1 ;;
+          esac
+          echo "previous-tag=v$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          tag=$(npm version "$BUMP" --no-git-tag-version --ignore-scripts)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "node-version=$(node -p 'process.versions.node')" >> "$GITHUB_OUTPUT"
+      - run: pnpm --dir seeds/npm install --frozen-lockfile
+      - run: mise run check
+      - name: Pack npm archive
+        working-directory: seeds/npm
+        run: |
+          archive=$(npm pack --silent)
+          mv "$archive" "$RUNNER_TEMP/bonsai.tgz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/bonsai.tgz
+          if-no-files-found: error
+
+  tag:
+    name: Tag version
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Push the version commit and tag together
+        env:
+          TAG: ${{ needs.pack.outputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          for file in seeds/npm/package.json seeds/plugins/bonsai/{.claude-plugin/,}plugin.json; do
+            jq --arg version "${TAG#v}" '.version = $version' "$file" > "$file.tmp"
+            mv "$file.tmp" "$file"
+            git add "$file"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Release $TAG"
+          git tag "$TAG"
+          if ! git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"; then
+            git fetch --no-tags origin "refs/tags/$TAG"
+            test "$(git rev-parse FETCH_HEAD^)" = "$GITHUB_SHA"
+            git diff --exit-code HEAD FETCH_HEAD
+          fi
+
+  publish:
+    name: Publish to npm
+    needs: [pack, tag]
+    environment: npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.pack.outputs.node-version }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+      - name: Publish or verify an existing version
+        env:
+          TAG: ${{ needs.pack.outputs.tag }}
+        run: |
+          if ! npm publish ./bonsai.tgz --access public --ignore-scripts; then
+            published=$(npm view "@matsu3m/bonsai@${TAG#v}" dist.integrity)
+            expected="sha512-$(openssl dgst -sha512 -binary bonsai.tgz | openssl base64 -A)"
+            test "$published" = "$expected"
+          fi
+
+  release:
+    name: Create GitHub Release
+    needs: [pack, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_TAG: ${{ needs.pack.outputs.previous-tag }}
+          TAG: ${{ needs.pack.outputs.tag }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$TAG" --generate-notes --notes-start-tag "$PREVIOUS_TAG"
