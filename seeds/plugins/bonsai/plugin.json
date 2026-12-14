@@ -1,0 +1,19 @@
+{
+  "name": "bonsai",
+  "version": "0.0.0",
+  "description": "個人用の開発標準",
+  "author": {
+    "name": "matsu3m"
+  },
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "Bonsai",
+        "shortDescription": "個人用の開発標準",
+        "developerName": "matsu3m",
+        "category": "Productivity"
+      }
+    }
+  }
+}

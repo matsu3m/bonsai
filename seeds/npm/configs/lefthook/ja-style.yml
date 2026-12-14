@@ -1,0 +1,4 @@
+pre-commit:
+  jobs:
+    - name: ja-style
+      run: pnpm exec ja-style check --staged

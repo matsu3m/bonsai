@@ -1,0 +1,9 @@
+{
+  "name": "bonsai",
+  "version": "0.0.0",
+  "description": "個人用の開発標準",
+  "author": {
+    "name": "matsu3m"
+  },
+  "license": "MIT"
+}

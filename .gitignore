@@ -1,0 +1,12 @@
+*.log
+*.tgz
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+.fallow/
+.yomiyasu/
+coverage/
+dist/
+mise.local.toml
+node_modules/

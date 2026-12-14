@@ -1,0 +1,14 @@
+{
+  "name": "matsu3m",
+  "metadata": { "description": "matsu3m のプラグイン集" },
+  "owner": {
+    "name": "matsu3m"
+  },
+  "plugins": [
+    {
+      "name": "bonsai",
+      "source": "./seeds/plugins/bonsai",
+      "description": "個人用の開発標準"
+    }
+  ]
+}
