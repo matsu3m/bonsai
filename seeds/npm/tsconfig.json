@@ -1,0 +1,11 @@
+{
+  "extends": "./configs/typescript/base.json",
+  "compilerOptions": {
+    "module": "Preserve",
+    "strict": true,
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src", "test", "oxlint.config.ts", "../plugins/bonsai/hooks/*.ts"]
+}

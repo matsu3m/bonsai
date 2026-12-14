@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "minimumReleaseAge": "10 days",
+  "automerge": false,
+  "timezone": "Asia/Tokyo",
+  "schedule": ["* 1-5 * * 1"],
+  "updateNotScheduled": false,
+  "constraints": { "mise": "v2026.11.14" },
+  "packageRules": [
+    { "matchUpdateTypes": ["major"], "dependencyDashboardApproval": true },
+    {
+      "matchManagers": ["npm", "mise"],
+      "matchDepNames": ["node", "pnpm", "@types/node"],
+      "groupName": "Node and pnpm"
+    },
+    { "matchPackageNames": ["oxlint", "oxlint-tsgolint"], "groupName": "Oxlint" }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "matchStrings": ["uses:[ \\t]+jdx/mise-action@[^\\r\\n]+\\r?\\n[ \\t]+with:[ \\t]*\\r?\\n[ \\t]+version: \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    }
+  ]
+}

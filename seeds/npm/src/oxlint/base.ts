@@ -1,0 +1,241 @@
+import { defineConfig } from "oxlint";
+
+export default defineConfig({
+  plugins: ["eslint", "import", "jsdoc", "oxc", "typescript", "unicorn", "vitest"],
+  categories: {
+    correctness: "error",
+    suspicious: "error",
+    perf: "error",
+    style: "error",
+  },
+  rules: {
+    // 有効化したグループのうち off にするルール。
+
+    // コメントに含まれる識別子や API 名の綴りを変えないため。
+    "eslint/capitalized-comments": "off",
+    // 座標や型パラメーターなど短い名前が適切な場合もあるため。
+    "eslint/id-length": "off",
+    // 宣言時には値が決まらない場合もあり、一律に初期化を求めると意味のない仮の値が必要になるため。
+    "eslint/init-declarations": "off",
+    // 引数の数を減らすためだけのオブジェクト化や型の追加を避けるため。
+    "eslint/max-params": "off",
+    // 文の数だけで処理を分割すると、実行順を追いにくくなるため。
+    "eslint/max-statements": "off",
+    // 添字や期待値まで定数にすると、値を読むために定義をたどる必要があるため。
+    "eslint/no-magic-numbers": "off",
+    // 浅い入れ子まで一律に禁止せず、深い入れ子は unicorn/no-nested-ternary で防ぐため。
+    "eslint/no-nested-ternary": "off",
+    // 条件と選ばれる値を同じ式で読める三項演算子を使い、深い入れ子は unicorn/no-nested-ternary で防ぐため。
+    "eslint/no-ternary": "off",
+    // 宣言と export を離さず、宣言の場所で公開 API か判断できるようにするため。
+    "import/exports-last": "off",
+    // export の集約で宣言と公開箇所が離れるのを避けるため。
+    "import/group-exports": "off",
+    // 公開項目を import 側でも同じ名前で識別できるよう、名前付き export を使うため。
+    "import/no-named-export": "off",
+    // 公開項目の増減で import の書き方を変えずに済むよう、名前付き export を使うため。
+    "import/prefer-default-export": "off",
+    // 元のデータを変更せずに変換するには、map 内でのオブジェクトコピーが必要になるため。
+    "oxc/no-map-spread": "off",
+    // 外部 API が返す null をそのまま扱い、undefined へ置き換えるためだけの変換処理を増やさないため。
+    "unicorn/no-null": "off",
+    // 同じ操作の検証を expect 数で分割すると、準備と操作が重複するため。
+    "vitest/max-expects": "off",
+    // 使う API と提供元をファイル内で確認できるよう、明示的に import するため。
+    "vitest/no-importing-vitest-globals": "off",
+    // 1 回の呼び出しに専用 matcher を使う prefer-called-once と競合するため。
+    "vitest/prefer-called-times": "off",
+    // テスト名に含める API 名やコンポーネント名の綴りを変えないため。
+    "vitest/prefer-lowercase-title": "off",
+    // toBeFalsy() では null・undefined・0・空文字も通り、false の厳密な検証ができないため。
+    "vitest/prefer-to-be-falsy": "off",
+    // toBeTruthy() では文字列やオブジェクトも通り、true の厳密な検証ができないため。
+    "vitest/prefer-to-be-truthy": "off",
+    // 準備用の関数を各テストから直接呼び、実行順と必要なデータをテスト内で追えるようにするため。
+    "vitest/require-hook": "off",
+    // ファイル名とテスト名で対象が分かる場合、外側の describe はネストを増やすだけになるため。
+    "vitest/require-top-level-describe": "off",
+
+    // 有効化したグループのルールのオプション設定
+
+    "eslint/func-style": ["error", "expression"],
+    "eslint/no-duplicate-imports": ["error", { allowSeparateTypeImports: true }],
+    "eslint/one-var": ["error", "never"],
+    "eslint/sort-keys": ["error", "asc", { natural: true }],
+    "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
+    "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+    "typescript/consistent-type-definitions": ["error", "type"],
+    "typescript/no-floating-promises": ["error", { ignoreVoid: false }],
+    "unicorn/filename-case": ["error", { cases: { kebabCase: true }}],
+    "unicorn/max-nested-calls": ["error", { max: 3 }],
+    "vitest/prefer-expect-assertions": [
+      "error",
+      { onlyFunctionsWithExpectInCallback: true, onlyFunctionsWithExpectInLoop: true },
+    ],
+    "vitest/valid-expect": ["error", { maxArgs: 2 }],
+    "vitest/valid-title": ["error", { ignoreTypeOfDescribeName: true }],
+
+    // pedantic (有効化していないグループ) のうち on にするルール
+
+    "eslint/accessor-pairs": "error",
+    "eslint/array-callback-return": "error",
+    "eslint/eqeqeq": "error",
+    "eslint/no-array-constructor": "error",
+    "eslint/no-case-declarations": "error",
+    "eslint/no-constructor-return": "error",
+    "eslint/no-else-return": "error",
+    "eslint/no-fallthrough": "error",
+    "eslint/no-inline-comments": "error",
+    "eslint/no-inner-declarations": ["error", "functions", { blockScopedFunctions: "disallow" }],
+    "eslint/no-lonely-if": "error",
+    "eslint/no-loop-func": "error",
+    "eslint/no-new-wrappers": "error",
+    "eslint/no-object-constructor": "error",
+    "eslint/no-promise-executor-return": "error",
+    "eslint/no-prototype-builtins": "error",
+    "eslint/no-self-compare": "error",
+    "eslint/no-useless-return": "error",
+    "eslint/radix": "error",
+    "eslint/require-unicode-regexp": ["error", { requireFlag: "u" }],
+    "eslint/symbol-description": "error",
+    "jsdoc/require-param-name": "error",
+    "oxc/branches-sharing-code": "error",
+    "react/checked-requires-onchange-or-readonly": "error",
+    "react/display-name": "error",
+    "react/jsx-no-target-blank": "error",
+    "react/jsx-no-useless-fragment": ["error", { allowExpressions: true }],
+    "react/rules-of-hooks": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-confusing-void-expression": ["error", { ignoreArrowShorthand: true }],
+    "typescript/no-deprecated": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/only-throw-error": [
+      "error",
+      { allowThrowingAny: false, allowThrowingUnknown: false, allowRethrowing: true },
+    ],
+    "typescript/prefer-includes": "error",
+    "typescript/prefer-nullish-coalescing": ["error", { ignorePrimitives: true }],
+    "typescript/prefer-promise-reject-errors": [
+      "error",
+      { allowThrowingAny: false, allowThrowingUnknown: false },
+    ],
+    "typescript/related-getter-setter-pairs": "error",
+    "typescript/require-await": "error",
+    "typescript/restrict-plus-operands": ["error", { allowNumberAndString: false }],
+    "typescript/return-await": ["error", "error-handling-correctness-only"],
+    "typescript/strict-boolean-expressions": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "unicorn/consistent-assert": "error",
+    "unicorn/consistent-empty-array-spread": "error",
+    "unicorn/escape-case": "error",
+    "unicorn/explicit-length-check": "error",
+    "unicorn/new-for-builtins": "error",
+    "unicorn/no-array-callback-reference": "error",
+    "unicorn/no-hex-escape": "error",
+    "unicorn/no-immediate-mutation": "error",
+    "unicorn/no-instanceof-array": "error",
+    "unicorn/no-lonely-if": "error",
+    "unicorn/no-negation-in-equality-check": "error",
+    "unicorn/no-new-buffer": "error",
+    "unicorn/no-object-as-default-parameter": "error",
+    "unicorn/no-static-only-class": "error",
+    "unicorn/no-this-assignment": "error",
+    "unicorn/no-typeof-undefined": ["error", { checkGlobalVariables: false }],
+    "unicorn/no-unnecessary-array-flat-depth": "error",
+    "unicorn/no-unnecessary-array-splice-count": "error",
+    "unicorn/no-unnecessary-slice-end": "error",
+    "unicorn/no-unreadable-iife": "error",
+    "unicorn/no-useless-promise-resolve-reject": ["error", { allowReject: true }],
+    "unicorn/prefer-array-flat": "error",
+    "unicorn/prefer-array-some": "error",
+    "unicorn/prefer-at": "error",
+    "unicorn/prefer-blob-reading-methods": "error",
+    "unicorn/prefer-code-point": "error",
+    "unicorn/prefer-date-now": "error",
+    "unicorn/prefer-dom-node-append": "error",
+    "unicorn/prefer-dom-node-dataset": "error",
+    "unicorn/prefer-dom-node-remove": "error",
+    "unicorn/prefer-event-target": "error",
+    "unicorn/prefer-import-meta-properties": "error",
+    "unicorn/prefer-math-min-max": "error",
+    "unicorn/prefer-math-trunc": "error",
+    "unicorn/prefer-native-coercion-functions": "error",
+    "unicorn/prefer-prototype-methods": "error",
+    "unicorn/prefer-query-selector": "error",
+    "unicorn/prefer-regexp-test": "error",
+    "unicorn/prefer-single-call": "error",
+    "unicorn/prefer-string-replace-all": "error",
+    "unicorn/prefer-string-slice": "error",
+    "unicorn/prefer-top-level-await": "error",
+    "unicorn/prefer-type-error": "error",
+    "unicorn/require-number-to-fixed-digits-argument": "error",
+    "vitest/no-conditional-in-test": "error",
+
+    // restriction (有効化していないグループ) のうち on にするルール
+
+    "eslint/class-methods-use-this": [
+      "error",
+      { ignoreOverrideMethods: true, ignoreClassesWithImplements: "public-fields" },
+    ],
+    "eslint/no-alert": "error",
+    "eslint/no-console": ["error", { allow: ["error"] }],
+    "eslint/no-div-regex": "error",
+    "eslint/no-empty": "error",
+    "eslint/no-empty-function": "error",
+    "eslint/no-param-reassign": ["error", { props: false }],
+    "eslint/no-plusplus": "error",
+    "eslint/no-proto": "error",
+    "eslint/no-regex-spaces": "error",
+    "eslint/no-sequences": ["error", { allowInParentheses: false }],
+    "eslint/no-use-before-define": "error",
+    "eslint/no-var": "error",
+    "eslint/unicode-bom": ["error", "never"],
+    "import/extensions": ["error", "always", { ignorePackages: true, checkTypeImports: true }],
+    "import/no-amd": "error",
+    "import/no-commonjs": "error",
+    "import/no-cycle": ["error", { ignoreTypes: true }],
+    "import/no-default-export": "error",
+    "import/no-webpack-loader-syntax": "error",
+    "jsdoc/check-access": "error",
+    "jsdoc/empty-tags": "error",
+    "oxc/bad-bitwise-operator": "error",
+    "oxc/no-barrel-file": ["error", { threshold: 100 }],
+    "oxc/no-const-enum": "error",
+    "typescript/no-dynamic-delete": "error",
+    "typescript/no-empty-object-type": ["error", { allowInterfaces: "with-single-extends" }],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/no-invalid-void-type": ["error", { allowInGenericTypeArguments: true }],
+    "typescript/no-namespace": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "unicorn/no-abusive-eslint-disable": "error",
+    "unicorn/no-anonymous-default-export": "error",
+    "unicorn/no-array-for-each": "error",
+    "unicorn/no-array-reduce": "error",
+    "unicorn/no-document-cookie": "error",
+    "unicorn/no-length-as-slice-end": "error",
+    "unicorn/no-process-exit": "error",
+    "unicorn/no-useless-error-capture-stack-trace": "error",
+    "unicorn/prefer-modern-math-apis": "error",
+    "unicorn/prefer-module": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "unicorn/prefer-number-properties": "error",
+  },
+  overrides: [
+    {
+      files: ["**/*.config.ts", "**/.storybook/*", "**/*.stories.tsx"],
+      rules: {
+        // 設定ファイルと stories は、ツールが default export から読み込むため。
+        "import/no-default-export": "off",
+      },
+    },
+  ],
+});

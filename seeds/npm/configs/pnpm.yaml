@@ -1,0 +1,4 @@
+minimumReleaseAge: 14400
+trustPolicy: no-downgrade
+saveExact: true
+engineStrict: true
