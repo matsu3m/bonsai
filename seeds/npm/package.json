@@ -1,7 +1,9 @@
 {
   "name": "@matsu3m/bonsai",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "個人用の開発標準",
   "license": "MIT",
   "repository": {
@@ -30,6 +32,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "test": "vitest run",
