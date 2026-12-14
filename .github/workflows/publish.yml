@@ -1,20 +1,31 @@
-name: Publish to npm
+name: Release
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency: release
 
 permissions: {}
 
 jobs:
   pack:
-    if: ${{ !github.event.release.prerelease }}
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
     outputs:
-      node-version: ${{ steps.node.outputs.version }}
+      node-version: ${{ steps.version.outputs.node }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,16 +35,18 @@ jobs:
           version: "2026.11.14"
           install_args: --locked
           cache: false
-      - id: node
-        run: echo "version=$(node -p 'process.versions.node')" >> "$GITHUB_OUTPUT"
-      - name: Check release tag
+      - id: version
         working-directory: seeds/npm
+        env:
+          BUMP: ${{ inputs.bump }}
         run: |
-          version=$(node -p 'require("./package.json").version')
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::Expected a stable release tagged v$version"
-            exit 1
-          fi
+          case "$BUMP" in
+            patch|minor|major) ;;
+            *) exit 1 ;;
+          esac
+          tag=$(npm version "$BUMP" --no-git-tag-version --ignore-scripts)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "node=$(node -p 'process.versions.node')" >> "$GITHUB_OUTPUT"
       - run: pnpm --dir seeds/npm install --frozen-lockfile
       - run: mise run check
       - run: npm pack
@@ -44,8 +57,32 @@ jobs:
           path: seeds/npm/*.tgz
           if-no-files-found: error
 
-  publish:
+  tag:
     needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Commit versions and push tag
+        env:
+          TAG: ${{ needs.pack.outputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          for file in seeds/npm/package.json seeds/plugins/bonsai/{.claude-plugin/,}plugin.json; do
+            jq --arg version "${TAG#v}" '.version = $version' "$file" > "$file.tmp"
+            mv "$file.tmp" "$file"
+            git add "$file"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Release $TAG"
+          git tag "$TAG"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
+
+  publish:
+    needs: [pack, tag]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -59,3 +96,16 @@ jobs:
         with:
           name: package
       - run: npm publish ./*.tgz --access public --ignore-scripts
+
+  release:
+    needs: [pack, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.pack.outputs.tag }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
