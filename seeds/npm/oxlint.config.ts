@@ -7,7 +7,7 @@ export default defineConfig({
   options: { typeAware: true },
   overrides: [
     {
-      files: ["src/oxlint/*.ts"],
+      files: ["src/oxfmt/*.ts", "src/oxlint/*.ts"],
       rules: { "eslint/sort-keys": "off", "import/no-default-export": "off" },
     },
   ],
