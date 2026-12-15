@@ -71,6 +71,7 @@ const withRepo = (body: () => void) => {
   }
 };
 
+// 1 件のまとまりを持つ計画を作り、答えのファイルのパスを返す。
 const planOne = (text = "// 理由を説明する。\n// 別の理由を説明する。\n") => {
   stage("a.ts", text);
   const [promptFile = ""] = promptFiles(cli("plan").stdout);
@@ -128,7 +129,7 @@ test("Markdown の変更も、review で判定して成功する", () => {
   });
 });
 
-test("コメントの候補がある場合は担当行を明示した入力と判定用の指示を保存する", () => {
+test("コメントの候補を含む変更は、担当行に印を付けた入力と、入力を含む指示のファイルを作る", () => {
   expect.hasAssertions();
   withRepo(() => {
     stage("a.ts", "// 理由を説明する。\nconst a = 1;\n");

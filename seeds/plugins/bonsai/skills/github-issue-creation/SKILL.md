@@ -1,6 +1,6 @@
 ---
 name: github-issue-creation
-description: GitHub に Issue を作成する。
+description: GitHub issue の作成
 ---
 
 # GitHub Issue Creation
@@ -8,7 +8,7 @@ description: GitHub に Issue を作成する。
 ## 基本事項
 
 - タイトルと本文は日本語で記述する。
-- `yomiyasu` で校正する。タイトルには `--doc-type pr`、本文には `--doc-type formal` を使う。
+- タイトルと本文は `yomiyasu` skill の `--doc-type pr` と `--doc-type formal` で校正する。
 - 本文は以下のテンプレートに従う。
 
 ```markdown
@@ -24,7 +24,7 @@ description: GitHub に Issue を作成する。
 ## 本文のスタイル
 
 - 簡潔さを重視して書く。
-- **完了条件** はそれぞれをテストで確認できる形で書く。
-- **スコープ外** は他の Issue との分担を明記する場合に使う。
+- **完了条件** は、テストとして実行できる形で書く。E2E テストの 1 テストケースが 1 完了条件に対応するイメージ。
+- **スコープ外** は、他の issue とのスコープの境界を明示したい場合にのみ記載する。
 - 親子関係や依存関係は sub-issue や blocked by で表現する。本文のリンクだけで表現しない。
-- 記載する内容がない節は省略する。
+- セクションに記載する内容がない場合はセクションごと省略し、中身の無い文章を書かないようにする。

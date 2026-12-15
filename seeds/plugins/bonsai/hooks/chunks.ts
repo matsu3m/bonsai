@@ -9,6 +9,7 @@ export type Chunk = { id: string; kind: Kind; parts: Part[] };
 
 export const CHUNK_LIMIT = 200;
 const CONTEXT = 50;
+// バイナリを除き、ステージ済みの差分で、コメントの候補になり得る行を追加または変更したファイルを返す。
 // 空行などを担当行に含めると、モデルが数え漏らして検査に失敗しやすくなるため、担当行を候補になり得る行に絞る。
 export const collectFiles = (root: string): FileEntry[] => {
   const names = git(root, "diff", "--cached", "--ignore-submodules=all", "--name-only", "--diff-filter=AMR", "-z")
@@ -57,6 +58,7 @@ const chunkParts = (files: FileEntry[], limit: number): Part[][] => {
   return groups;
 };
 
+// 追加行を、種類ごとに、ファイルの順に limit 行ずつのまとまりへ分ける。小さいファイルは 1 つのまとまりにまとめる。
 export const buildChunks = (files: FileEntry[], limit: number): Chunk[] =>
   KINDS.flatMap((kind) =>
     chunkParts(

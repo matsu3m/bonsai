@@ -1,3 +1,4 @@
+// 差分で追加または変更された行の、変更後のファイルでの行番号を返す。
 export const addedLines = (diff: string): number[] => {
   const lines: number[] = [];
   for (const match of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,(?<count>\d+))? @@/gmu)) {

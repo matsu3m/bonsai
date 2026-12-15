@@ -18,7 +18,7 @@ const field = (value: unknown, key: string): unknown =>
 const reviewDirectory = (root: string): string =>
   join(gitText(root, "rev-parse", "--absolute-git-dir"), "bonsai", "review");
 
-// 初回のコミット前は HEAD が存在しないため、固定値とステージ済みの内容で検証対象を識別する。
+// コミットがまだないリポジトリでは、HEAD を解決できない。
 const headOf = (root: string): string => {
   try {
     return gitText(root, "rev-parse", "HEAD");
@@ -171,6 +171,7 @@ const judgeChunk = async (chunk: PlannedChunk): Promise<string | undefined> => {
   }
 };
 
+// 計画を作り、まとまりごとに別のプロセスで判定させ、答えを検査する。NG のまとまりだけを、やり直す。
 export const reviewAll = async (root: string): Promise<{ ok: boolean; report: string[] }> => {
   const { chunks } = planReview(root);
   const errors: string[] = [];
@@ -187,6 +188,7 @@ export const reviewAll = async (root: string): Promise<{ ok: boolean; report: st
   return { ok: result.ok, report: [...errors, ...result.report] };
 };
 
+// コメントの候補があるのに、確認が完了していないコミットは、承認させない。
 export const reviewGap = (root: string): string | undefined => {
   if (neededChunks(root).needed.length === 0) {
     return undefined;

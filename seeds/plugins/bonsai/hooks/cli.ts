@@ -44,10 +44,13 @@ const deny = (reason: string) => {
 
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
+// 指示の文面は、編集の頻度が高いため、コードから分ける。
 const reviewInstruction = (root: string, sessionId: string): string => {
   const command = (...args: string[]) => ["node", shellQuote(import.meta.filename), ...args].join(" ");
-  return readFileSync(new URL("instruction.md", import.meta.url), "utf8")
-    .replaceAll("{{reviewCommand}}", command("plan"))
+  const external = process.env.BONSAI_REVIEW_COMMAND;
+  const template = external ? "instruction.md" : "instruction-local.md";
+  return readFileSync(new URL(template, import.meta.url), "utf8")
+    .replaceAll("{{reviewCommand}}", command(external ? "review" : "plan"))
     .replaceAll("{{approveCommand}}", command("approve", shellQuote(sessionId)))
     .replaceAll("{{verifyCommand}}", command("verify"))
     .replaceAll("{{root}}", root);

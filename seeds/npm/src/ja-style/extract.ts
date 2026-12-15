@@ -2,7 +2,7 @@ import type { CommentLine, CommentSyntax } from "./comments.ts";
 import { scanComments } from "./comments.ts";
 import { tokenize } from "./rules.ts";
 
-// 句点の規則は行をまたぐ 1 つの文章 (段落、リスト項目、表のセル、コメント) を単位に判定する。
+// 句点の規則は、行をまたぐ 1 つの文章 (段落、リスト項目、表のセル、コメント) を単位に判定する。
 // 同じ group を持つ文章 (同じリストの項目、同じ表の列のセル) は、「。」の有無をそろえる。
 export type PeriodTarget = {
   lines: number[];
@@ -93,7 +93,7 @@ export const extractMarkdown = (source: string): Extraction => {
     return created;
   };
 
-  // 冒頭の水平線に続く本文を誤って除外しないよう、front matter の終端も確認する。
+  // 閉じる行がなければ、front matter とみなさず、先頭の行も本文として扱う。
   const frontMatterEnd = raw[0]?.trim() === "---" ? raw.findIndex((line, k) => k > 0 && line.trim() === "---") : -1;
 
   for (let index = frontMatterEnd === -1 ? 0 : frontMatterEnd + 1; index < raw.length; index += 1) {

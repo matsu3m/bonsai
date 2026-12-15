@@ -17,6 +17,7 @@ const stage = (file: string, text: string) => {
   git("add", file);
 };
 
+// フックの標準出力を返す。空なら、コマンドを止めていない。
 const hook = (command: string, session = SESSION, cwd = repo) => {
   const input = JSON.stringify({ cwd, session_id: session, tool_input: { command }, tool_name: "Bash" });
   return spawnSync("node", [CLI], { encoding: "utf8", input }).stdout;
