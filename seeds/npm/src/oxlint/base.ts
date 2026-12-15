@@ -1,6 +1,7 @@
 import { defineConfig } from "oxlint";
 
 export default defineConfig({
+  options: { typeAware: true },
   plugins: ["eslint", "import", "jsdoc", "oxc", "typescript", "unicorn", "vitest"],
   categories: {
     correctness: "error",
