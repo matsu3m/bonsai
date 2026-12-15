@@ -21,18 +21,27 @@ try {
   for (const file of ["LICENSE", "README.md"]) {
     assert.equal(readFileSync(join(pack, file), "utf8"), readFileSync(resolve("../..", file), "utf8"));
   }
-  for (const name of ["smol-toml", "yaml", "oxlint"]) {
+  for (const name of ["smol-toml", "yaml", "oxfmt", "oxlint"]) {
     symlinkSync(resolve("node_modules", name), join(root, "node_modules", name), "dir");
   }
   save("package.json", '{"type":"module"}');
   save("tsconfig.json", '{"extends":"@matsu3m/bonsai/typescript/base.json","compilerOptions":{"strict":true,"types":[]}}');
   save("index.ts", [
     'import base from "@matsu3m/bonsai/oxlint/base";',
+    'import format from "@matsu3m/bonsai/oxfmt/base";',
     'import react from "@matsu3m/bonsai/oxlint/react";',
-    'if (!base.rules || !react.extends) throw new Error("Missing presets");',
+    'if (!base.rules || !react.extends || !format.printWidth) throw new Error("Missing presets");',
   ].join("\n"));
   execFileSync(process.execPath, ["index.ts"], { cwd: root });
   execFileSync(resolve("node_modules/.bin/tsc"), ["-p", "."], { cwd: root, stdio: "inherit" });
+  save("oxfmt.config.ts", 'export { default } from "@matsu3m/bonsai/oxfmt/base";\n');
+  const wide = `export const wide = [${Array.from({ length: 10 }, (_, index) => `"item${index}"`).join(", ")}];\n`;
+  assert.ok(wide.length > 101 && wide.length <= 121);
+  save("wide.ts", wide);
+  save("unformatted.ts", "export const value = {a:1}\n");
+  const oxfmt = (...args: string[]) => spawnSync(resolve("node_modules/.bin/oxfmt"), args, { cwd: root, encoding: "utf8" });
+  assert.equal(oxfmt("--check", "wide.ts").status, 0);
+  assert.notEqual(oxfmt("--check", "unformatted.ts").status, 0);
   save("Cargo.toml", '[workspace]\nmembers = []\n\n[workspace.lints.clippy]\ntoo_many_arguments = "warn"\n');
   save("clippy.toml", 'disallowed-methods = ["example::method"]\n');
   save("pnpm-workspace.yaml", "packages:\n  - apps/*\nsaveExact: false # retained\n");
