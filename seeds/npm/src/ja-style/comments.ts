@@ -124,7 +124,7 @@ const scanCStyle = (source: string, syntax: CStyleSyntax, stringStarts?: Set<num
       skipQuoted('"', syntax !== "sql", syntax === "rust");
     } else if (ch === "'") {
       if (syntax === "rust") {
-        // ライフタイムの引用符を文字列の開始と誤認しないようにする。
+        // 文字リテラルだけを読み飛ばし、ライフタイム ('a) はそのまま進める。
         const literal = /'(?:\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|.)|[^\\'\n])'/uy;
         literal.lastIndex = index;
         index += literal.exec(source)?.[0].length ?? 1;

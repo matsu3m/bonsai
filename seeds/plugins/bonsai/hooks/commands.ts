@@ -6,7 +6,8 @@ const GIT_PREFIXES = new Set(["env", "command", "sudo"]);
 const GIT_OPTIONS_WITH_VALUE = new Set(["-c", "--git-dir", "--work-tree"]);
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z_0-9]*=/u;
 
-// 引用符が閉じていないとコマンドの範囲を確定できないため、例外にする。
+// シェルの引用符とエスケープを解釈し、コマンドの区切り (; & | と改行) ごとに単語へ分ける。
+// 閉じていない引用符は、コマンドの範囲を決められないため、例外にする。
 const splitCommands = (text: string): string[][] => {
   const commands: string[][] = [];
   let parts: string[] = [];
@@ -144,7 +145,7 @@ const gitIndexOf = (parts: string[]): number | undefined => {
   return undefined;
 };
 
-// 確認後にステージ済みの内容が変わる可能性があるため、コミット前に実行できる操作を制限する。
+// ステージ済みの差分を変えない git のサブコマンド。これ以外を commit の前に実行すると、確認する差分が確定しない。
 const READ_ONLY_SUBCOMMANDS = new Set(["status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "remote", "fetch"]);
 
 export type CommitCall = { cwd: string; args: string[]; changesIndexBefore: boolean };
@@ -225,6 +226,7 @@ const UNSUPPORTED_COMMIT_OPTIONS = new Set([
   "--pathspec-from-file",
 ]);
 
+// ステージ済みの差分以外をコミットする指定は、確認した差分と実際のコミットが一致しなくなるため、対象外にする。
 export const unsupportedCommitArg = (args: string[]): string | undefined => {
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? "";

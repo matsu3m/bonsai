@@ -87,7 +87,7 @@ const titleSyntax = (file: string, syntax: CommentSyntax): TitleSyntax | undefin
 
 export const isSupported = (file: string): boolean => syntaxOf(file) !== undefined;
 
-// 生成物の修正は再生成で失われるため、検査しない。
+// 生成物は人が書いた文章ではなく、直しても再生成で戻るため、検査しない。
 const GENERATED_NAME = /(?:^|[.-])(?:gen|generated)\.[A-Za-z0-9]+$/u;
 const GENERATED_MARK = /@generated|do not edit|auto-?generated|code generated/iu;
 

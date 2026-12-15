@@ -38,7 +38,7 @@ const reportsOf = (stderr: string) => {
   return reports;
 };
 
-// 未追跡のファイルは全行を検査できるため、テストではコミットせずに入力を渡す。
+// 未追跡のファイルは全行が検査の対象になる。
 const found = (file: string, text: string) => {
   put(file, text);
   return reportsOf(cli("check", file).stderr);
@@ -719,7 +719,7 @@ test("コメントを持たない形式と未知の形式は対象にしない",
   });
 });
 
-test("ファイル名または冒頭の記述から生成物と判定したファイルを除外する", () => {
+test("生成物はファイル名か先頭の印で判定し、検査しない", () => {
   expect.hasAssertions();
   withRepo(() => {
     expect(found("api.gen.ts", "// 全角（a）")).toStrictEqual([]);
@@ -729,7 +729,7 @@ test("ファイル名または冒頭の記述から生成物と判定したフ�
   });
 });
 
-test("生成物かどうかの判定には先頭の 10 行だけを使う", () => {
+test("先頭の 10 行より後ろにある生成物の印は、判定に使わない", () => {
   expect.hasAssertions();
   withRepo(() => {
     const source = [...Array.from({ length: 10 }, () => "const a = 1;"), "// DO NOT EDIT", "// 全角（a）"].join("\n");

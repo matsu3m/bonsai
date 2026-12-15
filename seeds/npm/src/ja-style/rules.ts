@@ -216,7 +216,7 @@ export type PeriodInfo = { endsWithPeriod: boolean; takesPeriod: boolean; senten
 
 export const periodInfo = (text: string): PeriodInfo => {
   let masked = maskText(tokenize(text));
-  // かっこ内の句点を外側の文の終わりとして数えないため。
+  // かっこの中の句点は、外側の文の終わりではない。
   for (let previous = ""; previous !== masked; ) {
     previous = masked;
     masked = blankOut(masked, PARENTHESIZED);

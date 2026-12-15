@@ -8,6 +8,7 @@ export type AnswerEntry = { path: string; start: number; end: number; kind: stri
 const ANSWER_LINE =
   /^(?<path>.+):(?<start>\d+)(?:-(?<end>\d+))? \| (?<kind>[a-z]+)(?: \| (?<verdict>keep|delete|rewrite)(?: \| (?<reason>.+))?)?$/u;
 
+// 判定の答えの書式に合う行かどうかを返す。CLI の出力から、前置きや囲みを除くために使う。
 export const isAnswerLine = (line: string): boolean => ANSWER_LINE.test(line.trim());
 
 export const parseAnswer = (text: string, kind: Kind): { entries: AnswerEntry[]; errors: string[] } => {
@@ -60,6 +61,7 @@ const summarize = (numbers: number[]): string => {
   return ranges.slice(0, 10).join(", ") + (ranges.length > 10 ? ", ..." : "");
 };
 
+// 担当行のすべてが、ちょうど 1 回ずつ答えに現れているかを検査する。
 // 連続する行を 1 つの範囲にまとめると、間の文脈行を含みやすいため、担当行でない行の答えは無視する。
 export const checkCoverage = (parts: Part[], entries: AnswerEntry[]): string[] => {
   const errors: string[] = [];

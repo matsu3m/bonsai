@@ -39,6 +39,7 @@ all = { level = "deny", priority = -1 }
 
 # all (有効化しているグループ) のうち off にするルール
 
+# 集約の作成と復元は全項目を引数に取る。引数をまとめるだけの型を増やさないよう、引数の数を制限しない。
 too_many_arguments = "allow"
 
 # pedantic (有効化していないグループ) のうち on にするルール
