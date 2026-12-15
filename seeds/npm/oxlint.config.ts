@@ -4,7 +4,6 @@ import { defineConfig } from "oxlint";
 export default defineConfig({
   extends: [base],
   ignorePatterns: ["dist/**"],
-  options: { typeAware: true },
   overrides: [
     {
       files: ["src/oxfmt/*.ts", "src/oxlint/*.ts"],

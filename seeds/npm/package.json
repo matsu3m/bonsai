@@ -45,13 +45,17 @@
   },
   "peerDependencies": {
     "oxfmt": ">=0.81.0",
-    "oxlint": "^1.95.0"
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2009"
   },
   "peerDependenciesMeta": {
     "oxfmt": {
       "optional": true
     },
     "oxlint": {
+      "optional": true
+    },
+    "oxlint-tsgolint": {
       "optional": true
     }
   },

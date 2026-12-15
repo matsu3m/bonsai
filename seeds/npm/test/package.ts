@@ -21,7 +21,7 @@ try {
   for (const file of ["LICENSE", "README.md"]) {
     assert.equal(readFileSync(join(pack, file), "utf8"), readFileSync(resolve("../..", file), "utf8"));
   }
-  for (const name of ["smol-toml", "yaml", "oxfmt", "oxlint"]) {
+  for (const name of ["smol-toml", "yaml", "oxfmt", "oxlint", "oxlint-tsgolint"]) {
     symlinkSync(resolve("node_modules", name), join(root, "node_modules", name), "dir");
   }
   save("package.json", '{"type":"module"}');
@@ -42,6 +42,12 @@ try {
   const oxfmt = (...args: string[]) => spawnSync(resolve("node_modules/.bin/oxfmt"), args, { cwd: root, encoding: "utf8" });
   assert.equal(oxfmt("--check", "wide.ts").status, 0);
   assert.notEqual(oxfmt("--check", "unformatted.ts").status, 0);
+  save("oxlint.config.ts", 'export { default } from "@matsu3m/bonsai/oxlint/base";\n');
+  mkdirSync(join(root, "node_modules/.bin"));
+  symlinkSync(resolve("node_modules/.bin/tsgolint"), join(root, "node_modules/.bin/tsgolint"));
+  save("unsafe.ts", 'export const unsafe: string = JSON.parse("1");\n');
+  const lint = spawnSync(resolve("node_modules/.bin/oxlint"), ["unsafe.ts"], { cwd: root, encoding: "utf8", timeout: 60_000 });
+  assert.match(lint.stdout, /no-unsafe-assignment/u);
   save("Cargo.toml", '[workspace]\nmembers = []\n\n[workspace.lints.clippy]\ntoo_many_arguments = "warn"\n');
   save("clippy.toml", 'disallowed-methods = ["example::method"]\n');
   save("pnpm-workspace.yaml", "packages:\n  - apps/*\nsaveExact: false # retained\n");
