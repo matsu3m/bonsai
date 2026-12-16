@@ -69,6 +69,7 @@ export default defineConfig({
     "typescript/no-floating-promises": ["error", { ignoreVoid: false }],
     "unicorn/filename-case": ["error", { cases: { kebabCase: true }}],
     "unicorn/max-nested-calls": ["error", { max: 3 }],
+    "vitest/max-nested-describe": ["error", { max: 1 }],
     "vitest/prefer-expect-assertions": [
       "error",
       { onlyFunctionsWithExpectInCallback: true, onlyFunctionsWithExpectInLoop: true },
