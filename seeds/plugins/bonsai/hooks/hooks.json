@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/references/usage.md\" \"${CLAUDE_PLUGIN_ROOT}/rules/japanese-style.md\" \"${CLAUDE_PLUGIN_ROOT}/rules/code-comment-style.md\"",
+            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/rules/japanese-style.md\" \"${CLAUDE_PLUGIN_ROOT}/rules/code-comment-style.md\"",
             "timeout": 10
           }
         ]
