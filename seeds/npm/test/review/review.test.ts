@@ -416,3 +416,38 @@ test("検証時に行番号の範囲を確認し、担当行だけを照合す�
     expect(cli("verify").status).toBe(0);
   });
 });
+
+test("merge では、取り込むブランチだけで追加されたコメントを確認の対象にしない", () => {
+  expect.hasAssertions();
+  withRepo(() => {
+    git("switch", "--quiet", "-c", "other");
+    stage("a.ts", "// 相手の理由を説明する。\nconst a = 1;\n");
+    git("commit", "--quiet", "-m", "other");
+    git("switch", "--quiet", "-");
+    stage("b.ts", "const b = 1;\n");
+    git("commit", "--quiet", "-m", "ours");
+    git("merge", "--quiet", "--no-commit", "--no-ff", "other");
+    expect(cli("plan").stdout).toContain('"chunks": []');
+    expect(cli("approve", SESSION).status).toBe(0);
+  });
+});
+
+test("merge では、どの親にもない行だけを担当行にする", () => {
+  expect.hasAssertions();
+  withRepo(() => {
+    stage("a.ts", "const a = 1;\n");
+    git("commit", "--quiet", "-m", "first");
+    git("switch", "--quiet", "-c", "other");
+    stage("a.ts", "// 相手の理由を説明する。\nconst a = 2;\n");
+    git("commit", "--quiet", "-m", "other");
+    git("switch", "--quiet", "-");
+    stage("a.ts", "const a = 3;\n");
+    git("commit", "--quiet", "-m", "ours");
+    git("merge", "--quiet", "other");
+    stage("a.ts", "// 相手の理由を説明する。\n// 解消の理由を説明する。\nconst a = 3;\n");
+    const [promptFile = ""] = promptFiles(cli("plan").stdout);
+    const chunk = readFileSync(promptFile.replace(".prompt.md", ".txt"), "utf8");
+    expect(chunk).toContain(">     2 | // 解消の理由を説明する。");
+    expect(chunk).toContain("      1 | // 相手の理由を説明する。");
+  });
+});
