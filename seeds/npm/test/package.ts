@@ -25,6 +25,23 @@ try {
     symlinkSync(resolve("node_modules", name), join(root, "node_modules", name), "dir");
   }
   save("package.json", '{"type":"module"}');
+  save("review.mjs", [
+    'import { previewAnnotations, viteFinal } from "@matsu3m/bonsai/storybook-review";',
+    'import assert from "node:assert/strict";',
+    'import { accessSync } from "node:fs";',
+    'const dev = { configDir: ".", configType: "DEVELOPMENT" };',
+    'const prod = { configDir: ".", configType: "PRODUCTION" };',
+    'const entries = previewAnnotations(["existing"], dev);',
+    'assert.equal(entries[0], "existing");',
+    'accessSync(entries[1]);',
+    'assert.deepEqual(previewAnnotations(["existing"], prod), ["existing"]);',
+    'assert.deepEqual(viteFinal({}, prod), {});',
+    'assert.equal(viteFinal({ plugins: ["existing"] }, dev).plugins.length, 2);',
+  ].join("\n"));
+  execFileSync(process.execPath, ["review.mjs"], { cwd: root });
+  mkdirSync(join(root, ".storybook"));
+  assert.equal(run(0, "storybook-review", "list"), "[]\n");
+  run(2, "storybook-review", "respond", "missing-id", "resolved");
   save("tsconfig.json", '{"extends":"@matsu3m/bonsai/typescript/base.json","compilerOptions":{"strict":true,"types":[]}}');
   save("index.ts", [
     'import base from "@matsu3m/bonsai/oxlint/base";',

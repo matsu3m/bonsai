@@ -3,8 +3,12 @@ import { dirname, join } from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { plan, read } from "../sync/plan.ts";
 
-const main = () => {
+const main = async () => {
   const [command, ...targets] = process.argv.slice(2);
+  if (command === "storybook-review") {
+    const { review } = await import("../storybook-review/cli.ts");
+    return review(targets);
+  }
   if (command === "init") {
     const config = { targets: targets.length === 0 ? ["editorconfig"] : targets };
     plan(process.cwd(), config);
@@ -13,7 +17,7 @@ const main = () => {
     return 0;
   }
   if ((command !== "check" && command !== "sync") || targets.length > 0) {
-    console.error("Usage: bonsai init [editorconfig mise pnpm rust] | check | sync");
+    console.error("Usage: bonsai init [editorconfig mise pnpm rust] | check | sync | storybook-review");
     return 2;
   }
   const source = read("bonsai.json");
@@ -34,7 +38,7 @@ const main = () => {
 };
 
 try {
-  process.exitCode = main();
+  process.exitCode = await main();
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 2;
