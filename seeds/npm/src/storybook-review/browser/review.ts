@@ -1,6 +1,6 @@
 import type { Story, Thread } from "../protocol.ts";
 import { button, element, showEditor, showList } from "./panels.ts";
-import { discardDraft, loadDraft, queueReply, takeReply } from "./draft.ts";
+import { discardDraft, loadDraft, queueReply, sameDraft, takeReply } from "./draft.ts";
 import { locate, startPicking } from "./target.ts";
 import type { Draft } from "./draft.ts";
 import { pollThreads } from "./threads.ts";
@@ -58,6 +58,12 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
     }
   };
   const review = {
+    cancel: () => {
+      if (view.kind === "editing") {
+        discardDraft(storyId, view.draft);
+      }
+      review.show("closed");
+    },
     open: ({ id, storyId: destination, target }: Thread) => {
       if (destination === storyId) {
         review.show(loadDraft(storyId, id) ?? { target, text: "", threadId: id });
@@ -91,11 +97,18 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
         updatePanel();
       }
     }),
+    sent: (draft: Draft) => {
+      if (signal.aborted) {
+        return;
+      }
+      if (view.kind === "editing" && sameDraft(view.draft, draft)) {
+        review.show("closed");
+      }
+      review.refresh();
+    },
     show: (next: "closed" | "list" | "picking" | Draft) => {
       if (view.kind === "picking") {
         view.stop();
-      } else if (view.kind === "editing" && next === "closed") {
-        discardDraft(storyId, view.draft.threadId);
       }
       panel.replaceChildren();
       list.ariaPressed = String(next === "list");
@@ -109,7 +122,7 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
       } else if (next === "list") {
         view = { kind: next, update: (items) => showList(panel, items, review.open, review.refresh) };
       } else {
-        const update = showEditor(panel, story, next, () => review.show("closed"), review.refresh);
+        const update = showEditor(panel, story, next, review.cancel, review.sent);
         view = { draft: next, kind: "editing", update };
       }
       updatePanel();
@@ -122,7 +135,7 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
     "keydown",
     (event) => {
       if (event.key === "Escape" && !panel.querySelector("dialog[open]")) {
-        review.show("closed");
+        review.cancel();
       }
     },
     { signal },

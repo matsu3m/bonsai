@@ -1,8 +1,8 @@
 import type { Story, Thread } from "../protocol.ts";
 import { author, status, transcript } from "./markdown.ts";
+import { discardDraft, saveDraft } from "./draft.ts";
 import { removeThreads, sendComment } from "./threads.ts";
 import type { Draft } from "./draft.ts";
-import { saveDraft } from "./draft.ts";
 
 export const element = <K extends keyof HTMLElementTagNameMap>(tag: K, ...contents: (Node | string)[]) => {
   const node = document.createElement(tag);
@@ -79,7 +79,13 @@ export const showList = (
   panel.replaceChildren(list, element("footer", copy, done, all));
 };
 
-export const showEditor = (panel: HTMLElement, story: Story, value: Draft, close: () => void, refresh: () => void) => {
+export const showEditor = (
+  panel: HTMLElement,
+  story: Story,
+  value: Draft,
+  cancel: () => void,
+  sent: (draft: Draft) => void,
+) => {
   const { target, threadId } = value;
   const label = element("strong", target.label);
   const history = element("div");
@@ -91,12 +97,11 @@ export const showEditor = (panel: HTMLElement, story: Story, value: Draft, close
   const send = button("送信", () => {
     send.disabled = true;
     input.readOnly = true;
-    sendComment(story, value)
+    const draft = { ...value };
+    sendComment(story, draft)
       .then(() => {
-        if (input.isConnected) {
-          close();
-          refresh();
-        }
+        discardDraft(story.storyId, draft);
+        sent(draft);
       })
       .catch(() => {
         input.readOnly = false;
@@ -116,7 +121,7 @@ export const showEditor = (panel: HTMLElement, story: Story, value: Draft, close
       send.click();
     }
   });
-  panel.append(label, history, input, element("footer", button("キャンセル", close), send));
+  panel.append(label, history, input, element("footer", button("キャンセル", cancel), send));
   input.focus();
   return (threads: Thread[]) => {
     const thread = threads.find(({ id }) => id === threadId);
