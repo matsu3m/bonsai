@@ -1,27 +1,8 @@
 import type { Story, Thread } from "../protocol.ts";
+import { author, status, transcript } from "./markdown.ts";
 import { removeThreads, sendComment } from "./threads.ts";
 import type { Draft } from "./draft.ts";
 import { saveDraft } from "./draft.ts";
-
-const status = { in_progress: "対応中", open: "未対応", resolved: "対応済み" };
-
-const author = { agent: "エージェント", user: "自分" };
-
-const transcript = (threads: readonly Thread[]) =>
-  threads
-    .map((thread) =>
-      [
-        `## ${thread.storyId} · ${status[thread.status]}`,
-        thread.target.label,
-        thread.target.components.join(" / ") || undefined,
-        thread.target.path,
-        thread.target.selectedText,
-        ...thread.messages.map((message) => `${author[message.author]}: ${message.text}`),
-      ]
-        .filter((line) => line !== undefined)
-        .join("\n"),
-    )
-    .join("\n\n");
 
 export const element = <K extends keyof HTMLElementTagNameMap>(tag: K, ...contents: (Node | string)[]) => {
   const node = document.createElement(tag);
@@ -50,6 +31,7 @@ const confirmClear = (panel: HTMLElement, items: Thread[], refresh: () => void) 
       .catch(() => {
         remove.disabled = false;
         title.textContent = "一部のコメントを削除できなかった。";
+        refresh();
       });
   });
   remove.className = "danger";
@@ -99,7 +81,6 @@ export const showList = (
 
 export const showEditor = (panel: HTMLElement, story: Story, value: Draft, close: () => void, refresh: () => void) => {
   const { target, threadId } = value;
-  saveDraft(story.storyId, value);
   const label = element("strong", target.label);
   const history = element("div");
   history.hidden = threadId === undefined;

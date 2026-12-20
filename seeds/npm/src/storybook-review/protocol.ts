@@ -22,6 +22,7 @@ export type Thread = Story & {
   readonly createdAt: string;
   readonly id: string;
   readonly messages: readonly Message[];
+  readonly revision: number;
   readonly status: Status;
   readonly target: Target;
 };
@@ -36,6 +37,14 @@ export const isId = (value: unknown): value is string =>
 
 export const isStatus = (value: unknown): value is Status =>
   value === "open" || value === "in_progress" || value === "resolved";
+
+export const isRevision = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+export const parseRevision = (value: string | undefined) => {
+  const revision = Number(value);
+  return isRevision(revision) && String(revision) === value ? revision : undefined;
+};
 
 export const isTarget = (value: unknown): value is Target => {
   if (!isRecord(value)) {
@@ -66,6 +75,7 @@ export const isThread = (value: unknown): value is Thread =>
   isText(value.storyId) &&
   isTarget(value.target) &&
   isText(value.createdAt) &&
+  isRevision(value.revision) &&
   isStatus(value.status) &&
   Array.isArray(value.messages) &&
   value.messages.length > 0 &&

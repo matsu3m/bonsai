@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { isId, isRecord, isTarget, isText } from "./protocol.ts";
+import { isId, isRecord, isStatus, isTarget, isText, parseRevision } from "./protocol.ts";
 import type { Post } from "./inbox.ts";
 import type { Thread } from "./protocol.ts";
 import { inbox } from "./inbox.ts";
@@ -70,7 +70,16 @@ export const createMiddleware = (directory: string) => {
       return store.list();
     }
     if (req.method === "DELETE" && id !== "") {
-      return store.remove(id) ? 204 : 404;
+      const tag = req.headers["if-match"];
+      if (tag === undefined) {
+        return 428;
+      }
+      const fields = /^"(?<status>[a-z_]+):(?<revision>\d+)"$/u.exec(tag)?.groups;
+      const revision = parseRevision(fields?.revision);
+      if (!isStatus(fields?.status) || revision === undefined) {
+        return 412;
+      }
+      return store.remove({ id, revision, status: fields.status }) ? 204 : 412;
     }
     if (req.method !== "POST") {
       return 405;
@@ -79,7 +88,7 @@ export const createMiddleware = (directory: string) => {
     if (typeof entry === "number") {
       return entry;
     }
-    return store.post(entry) ? 204 : 404;
+    return store.post(entry) === undefined ? 404 : 204;
   };
 
   return (req: IncomingMessage, res: ServerResponse): void => {

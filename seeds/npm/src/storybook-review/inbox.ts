@@ -1,9 +1,9 @@
 import type { Message, Status, Story, Target, Thread } from "./protocol.ts";
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { hash, randomUUID } from "node:crypto";
+import { isRevision, isThread } from "./protocol.ts";
 import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
-import { isThread } from "./protocol.ts";
 import { join } from "node:path";
 
 export const reviewDirectory = (configDir: string) =>
@@ -12,7 +12,9 @@ export const reviewDirectory = (configDir: string) =>
 export type Post =
   | (Story & { target: Target; text: string })
   | { id: string; author: "user"; text: string }
-  | { id: string; author: "agent"; status: Status; text?: string };
+  | { id: string; author: "agent"; revision: number; status: Status; text?: string };
+
+const currentRevision = "coalesce(json_extract(thread, '$.revision'), 0)";
 
 const decode = ({ thread }: Record<string, unknown>): Thread => {
   const value: unknown = typeof thread === "string" ? JSON.parse(thread) : undefined;
@@ -22,7 +24,7 @@ const decode = ({ thread }: Record<string, unknown>): Thread => {
   return value;
 };
 
-const post = (db: DatabaseSync, entry: Post): boolean => {
+const post = (db: DatabaseSync, entry: Post): number | undefined => {
   const createdAt = new Date().toISOString();
   if ("storyId" in entry) {
     const thread: Thread = {
@@ -30,33 +32,33 @@ const post = (db: DatabaseSync, entry: Post): boolean => {
       file: entry.file,
       id: randomUUID(),
       messages: [{ author: "user", createdAt, text: entry.text }],
+      revision: 1,
       status: "open",
       storyId: entry.storyId,
       target: entry.target,
     };
     db.prepare("INSERT INTO threads (id, thread) VALUES (?, ?)").run(thread.id, JSON.stringify(thread));
-    return true;
+    return thread.revision;
   }
 
   const status = entry.author === "user" ? "open" : entry.status;
-  if (entry.text === undefined) {
-    return (
-      db.prepare("UPDATE threads SET thread = json_set(thread, '$.status', ?) WHERE id = ?").run(status, entry.id)
-        .changes === 1
-    );
-  }
-
-  const message: Message = { author: entry.author, createdAt, text: entry.text };
-  return (
-    db
-      .prepare("UPDATE threads SET thread = json_set(thread, '$.status', ?, '$.messages[#]', json(?)) WHERE id = ?")
-      .run(status, JSON.stringify(message), entry.id).changes === 1
-  );
+  const expected = entry.author === "user" ? null : entry.revision;
+  const message: Message | undefined =
+    entry.text === undefined ? undefined : { author: entry.author, createdAt, text: entry.text };
+  const append = message ? ", '$.messages[#]', json(?)" : "";
+  const revision = db
+    .prepare(
+      `UPDATE threads SET thread = json_set(thread, '$.status', ?, '$.revision', ${currentRevision} + 1${append})
+       WHERE id = ? AND (? IS NULL OR ${currentRevision} = ?)
+       RETURNING json_extract(thread, '$.revision') AS revision`,
+    )
+    .get(status, ...(message ? [JSON.stringify(message)] : []), entry.id, expected, expected)?.revision;
+  return isRevision(revision) ? revision : undefined;
 };
 
 export const inbox = (directory: string) => {
   const path = join(directory, "review.sqlite");
-  const write = (operation: (db: DatabaseSync) => boolean) => {
+  const write = <T>(operation: (db: DatabaseSync) => T) => {
     mkdirSync(directory, { mode: 0o700, recursive: true });
     using db = new DatabaseSync(path);
     db.exec(
@@ -76,11 +78,19 @@ export const inbox = (directory: string) => {
         return [];
       }
       return db
-        .prepare("SELECT thread FROM threads ORDER BY rowid")
+        .prepare("SELECT json_insert(thread, '$.revision', 0) AS thread FROM threads ORDER BY rowid")
         .all()
         .map((row) => decode(row));
     },
     post: (entry: Post) => write((db) => post(db, entry)),
-    remove: (id: string) => write((db) => db.prepare("DELETE FROM threads WHERE id = ?").run(id).changes === 1),
+    remove: ({ id, status, revision }: Pick<Thread, "id" | "status" | "revision">) =>
+      write(
+        (db) =>
+          db
+            .prepare(
+              `DELETE FROM threads WHERE id = ? AND json_extract(thread, '$.status') = ? AND ${currentRevision} = ?`,
+            )
+            .run(id, status, revision).changes === 1,
+      ),
   };
 };

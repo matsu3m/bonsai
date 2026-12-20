@@ -4,32 +4,57 @@ import type { Target } from "../protocol.ts";
 export type Draft = { target: Target; text: string; threadId?: string };
 
 const draftKey = (story: string) => `bonsai:review:${story}`;
+const replyKey = (story: string) => `bonsai:review:reply:${story}`;
 
-export const loadDraft = (story: string): Draft | undefined => {
+const isDraft = (value: unknown): value is Draft =>
+  isRecord(value) &&
+  isTarget(value.target) &&
+  typeof value.text === "string" &&
+  (value.threadId === undefined || isId(value.threadId));
+
+const drafts = (story: string): Draft[] => {
   try {
-    const draft: unknown = JSON.parse(sessionStorage.getItem(draftKey(story)) ?? "null");
-    if (
-      isRecord(draft) &&
-      isTarget(draft.target) &&
-      typeof draft.text === "string" &&
-      (draft.threadId === undefined || isId(draft.threadId))
-    ) {
-      return { target: draft.target, text: draft.text, threadId: draft.threadId };
-    }
+    const data: unknown = JSON.parse(sessionStorage.getItem(draftKey(story)) ?? "null");
+    return (Array.isArray(data) ? data : [data]).filter((item) => isDraft(item));
   } catch {
-    return undefined;
+    return [];
   }
-  return undefined;
 };
 
-export const saveDraft = (story: string, draft?: Draft) => {
+const store = (key: string, value?: string) => {
   try {
-    if (draft) {
-      sessionStorage.setItem(draftKey(story), JSON.stringify(draft));
+    if (value === undefined) {
+      sessionStorage.removeItem(key);
     } else {
-      sessionStorage.removeItem(draftKey(story));
+      sessionStorage.setItem(key, value);
     }
   } catch {
     // ストレージの利用を制限したブラウザーでも投稿は可能とする。
+  }
+};
+
+export const loadDraft = (story: string, threadId?: string) =>
+  drafts(story).find((draft) => threadId === undefined || draft.threadId === threadId);
+
+const others = (story: string, threadId?: string) => drafts(story).filter((draft) => draft.threadId !== threadId);
+
+export const saveDraft = (story: string, draft: Draft) =>
+  store(draftKey(story), JSON.stringify([draft, ...others(story, draft.threadId)]));
+
+export const discardDraft = (story: string, threadId?: string) => {
+  const remaining = others(story, threadId);
+  store(draftKey(story), remaining.length > 0 ? JSON.stringify(remaining) : undefined);
+};
+
+export const queueReply = (story: string, id: string) => store(replyKey(story), id);
+
+export const takeReply = (story: string) => {
+  try {
+    const key = replyKey(story);
+    const id = sessionStorage.getItem(key);
+    sessionStorage.removeItem(key);
+    return isId(id) ? id : undefined;
+  } catch {
+    return undefined;
   }
 };

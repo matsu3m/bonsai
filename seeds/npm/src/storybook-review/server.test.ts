@@ -39,6 +39,9 @@ const directory = () => {
 const post = (url: string, body: unknown) =>
   fetch(url, { body: JSON.stringify(body), headers: { "Content-Type": "application/json" }, method: "POST" });
 
+const remove = (url: string, version: string) =>
+  fetch(url, { headers: { "If-Match": `"${version}"` }, method: "DELETE" });
+
 const list = async (url: string) => {
   const response = await fetch(url);
   const threads: unknown = await response.json();
@@ -61,11 +64,11 @@ test("tracks agent replies, reopens after user feedback and persists across serv
   const dir = directory();
   const url = await start(dir);
   const id = await create(url);
-  inbox(dir).post({ author: "agent", id, status: "in_progress" });
+  inbox(dir).post({ author: "agent", id, revision: 1, status: "in_progress" });
   await expect(list(url)).resolves.toMatchObject([
     { messages: [{ author: "user", text: draft.text }], status: "in_progress" },
   ]);
-  inbox(dir).post({ author: "agent", id, status: "resolved", text: "Updated" });
+  inbox(dir).post({ author: "agent", id, revision: 2, status: "resolved", text: "Updated" });
   const next = await start(dir);
   await expect(list(next)).resolves.toMatchObject([
     { id, status: "resolved", storyId: draft.storyId, target: draft.target },
@@ -77,9 +80,27 @@ test("tracks agent replies, reopens after user feedback and persists across serv
       status: "open",
     },
   ]);
-  await fetch(next + id, { method: "DELETE" });
+  await expect(remove(next + id, "open:4")).resolves.toMatchObject({ status: 204 });
   await expect(list(url)).resolves.toStrictEqual([]);
   await expect(post(url + id, { text: "Late" })).resolves.toMatchObject({ status: 404 });
+});
+
+test("deletion requires the status and revision seen before confirmation", async () => {
+  const dir = directory();
+  const url = await start(dir);
+  const id = await create(url);
+  const store = inbox(dir);
+  store.post({ author: "agent", id, revision: 1, status: "resolved" });
+  await post(url + id, { text: "One more change" });
+  await expect(fetch(url + id, { method: "DELETE" })).resolves.toMatchObject({ status: 428 });
+  await expect(remove(url + id, "resolved:2")).resolves.toMatchObject({ status: 412 });
+  await expect(remove(url + id, "resolved:3")).resolves.toMatchObject({ status: 412 });
+  await expect(list(url)).resolves.toMatchObject([
+    { messages: [{ text: draft.text }, { text: "One more change" }], revision: 3, status: "open" },
+  ]);
+  store.post({ author: "agent", id, revision: 3, status: "resolved" });
+  await expect(remove(url + id, "resolved:2")).resolves.toMatchObject({ status: 412 });
+  await expect(remove(url + id, "resolved:4")).resolves.toMatchObject({ status: 204 });
 });
 
 test("parallel replies from two instances preserve both messages", async () => {

@@ -18,7 +18,11 @@ export const sendComment = (story: Story, { target, threadId, text }: Draft) =>
   });
 
 export const removeThreads = (threads: readonly Thread[]) =>
-  Promise.all(threads.map(({ id }) => request(`/${id}`, { method: "DELETE" })));
+  Promise.all(
+    threads.map(({ id, revision, status }) =>
+      request(`/${id}`, { headers: { "If-Match": `"${status}:${revision}"` }, method: "DELETE" }),
+    ),
+  );
 
 export const pollThreads = (signal: AbortSignal, receive: (items: Thread[] | undefined) => void) => {
   let snapshot = "";

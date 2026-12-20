@@ -1,15 +1,16 @@
 import type { Story, Thread } from "../protocol.ts";
 import { button, element, showEditor, showList } from "./panels.ts";
-import { loadDraft, saveDraft } from "./draft.ts";
+import { discardDraft, loadDraft, queueReply, takeReply } from "./draft.ts";
 import { locate, startPicking } from "./target.ts";
 import type { Draft } from "./draft.ts";
 import { pollThreads } from "./threads.ts";
 import { style } from "./style.ts";
 
 type View =
-  | { kind: "closed" }
+  | { kind: "closed" | "loading" }
   | { kind: "picking"; stop: () => void }
-  | { kind: "list" | "editing"; update: (threads: Thread[]) => void };
+  | { kind: "list"; update: (threads: Thread[]) => void }
+  | { kind: "editing"; draft: Draft; update: (threads: Thread[]) => void };
 
 const pinFor = (thread: Thread, index: number, open: (item: Thread) => void) => {
   const pin = button(String(index + 1), () => open(thread));
@@ -46,8 +47,8 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
   };
 
   let threads: Thread[] = [];
-  let view: View = { kind: "closed" };
-  const add = element("button");
+  let view: View = { kind: "loading" };
+  const add = element("button", "コメントを追加");
   const list = element("button", "コメント一覧 (0)");
   root.append(element("style", style), pins, panel, element("nav", warning, add, list));
 
@@ -58,11 +59,10 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
   };
   const review = {
     open: ({ id, storyId: destination, target }: Thread) => {
-      const reply = { target, text: "", threadId: id };
       if (destination === storyId) {
-        review.show(reply);
+        review.show(loadDraft(storyId, id) ?? { target, text: "", threadId: id });
       } else {
-        saveDraft(destination, reply);
+        queueReply(destination, id);
         selectStory(destination);
       }
     },
@@ -79,13 +79,23 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
         .map((item, index) => pinFor(item, index, review.open));
       pins.replaceChildren(...markers.map(({ pin }) => pin));
       placePins();
-      updatePanel();
+      if (view.kind === "loading") {
+        const id = takeReply(storyId);
+        const reply = threads.find((item) => item.storyId === storyId && item.id === id);
+        if (reply) {
+          review.open(reply);
+        } else {
+          review.show(loadDraft(storyId) ?? "closed");
+        }
+      } else {
+        updatePanel();
+      }
     }),
     show: (next: "closed" | "list" | "picking" | Draft) => {
       if (view.kind === "picking") {
         view.stop();
-      } else if (view.kind === "editing") {
-        saveDraft(storyId);
+      } else if (view.kind === "editing" && next === "closed") {
+        discardDraft(storyId, view.draft.threadId);
       }
       panel.replaceChildren();
       list.ariaPressed = String(next === "list");
@@ -100,7 +110,7 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
         view = { kind: next, update: (items) => showList(panel, items, review.open, review.refresh) };
       } else {
         const update = showEditor(panel, story, next, () => review.show("closed"), review.refresh);
-        view = { kind: "editing", update };
+        view = { draft: next, kind: "editing", update };
       }
       updatePanel();
     },
@@ -119,7 +129,6 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
   );
   globalThis.addEventListener("resize", placePins, { signal });
   globalThis.addEventListener("scroll", placePins, { capture: true, signal });
-  review.show(loadDraft(storyId) ?? "closed");
   review.refresh();
   return () => {
     controller.abort();
