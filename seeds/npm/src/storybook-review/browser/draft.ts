@@ -46,6 +46,7 @@ export const saveDraft = (story: string, draft: Draft) => {
   draft.editId = crypto.randomUUID();
   const others = drafts(story).filter((item) => item.threadId !== draft.threadId);
   store(draftKey(story), JSON.stringify([draft, ...others]));
+  return draft.editId;
 };
 
 export const discardDraft = (story: string, draft: Draft) => {

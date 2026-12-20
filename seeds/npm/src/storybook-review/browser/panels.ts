@@ -79,6 +79,8 @@ export const showList = (
   panel.replaceChildren(list, element("footer", copy, done, all));
 };
 
+const pending = new Map<string, { sent: (draft: Draft) => void; failed: () => void }>();
+
 export const showEditor = (
   panel: HTMLElement,
   story: Story,
@@ -94,23 +96,42 @@ export const showEditor = (
   input.ariaLabel = "コメント";
   input.value = value.text;
   input.placeholder = threadId === undefined ? "コメントを入力" : "返信を入力";
-  const send = button("送信", () => {
+  const send = element("button", "送信");
+  send.type = "button";
+  const track = (editId: string) => {
     send.disabled = true;
+    pending.set(editId, {
+      failed: () => {
+        if (value.editId === editId) {
+          input.readOnly = false;
+          send.disabled = false;
+          label.textContent = "送信に失敗した。";
+        }
+      },
+      sent,
+    });
+  };
+  send.className = "primary";
+  send.disabled = value.text.trim() === "";
+  if (value.editId !== undefined && pending.has(value.editId)) {
+    track(value.editId);
+  }
+  send.addEventListener("click", () => {
+    const editId = value.editId ?? saveDraft(story.storyId, value);
+    if (pending.has(editId)) {
+      return;
+    }
+    track(editId);
     input.readOnly = true;
     const draft = { ...value };
     sendComment(story, draft)
       .then(() => {
         discardDraft(story.storyId, draft);
-        sent(draft);
+        pending.get(editId)?.sent(draft);
       })
-      .catch(() => {
-        input.readOnly = false;
-        send.disabled = false;
-        label.textContent = "送信に失敗した。";
-      });
+      .catch(() => pending.get(editId)?.failed())
+      .finally(() => pending.delete(editId));
   });
-  send.className = "primary";
-  send.disabled = value.text.trim() === "";
   input.addEventListener("input", () => {
     value.text = input.value;
     send.disabled = value.text.trim() === "";

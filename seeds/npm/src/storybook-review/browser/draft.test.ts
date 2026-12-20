@@ -34,9 +34,13 @@ test("opening a reply from another story preserves both the original draft and u
   expect(loadDraft(story, reply.threadId)).toBeUndefined();
 });
 
-const sendAndLeave = () => {
+const sendAndLeave = (status = 204) => {
   const { reply, story } = setup();
-  vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 204 })));
+  const post = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status }))
+    .mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", post);
   const buttons = new Map<string, EventTarget>();
   class NodeStub extends EventTarget {
     focus = vi.fn<() => void>();
@@ -45,13 +49,21 @@ const sendAndLeave = () => {
       buttons.set(label, this);
     }
   }
-  const input = new NodeStub();
-  vi.stubGlobal("document", { createElement: (tag: string) => (tag === "textarea" ? input : new NodeStub()) });
   const sent = vi.fn<() => void>();
-  showEditor(element("section"), { storyId: story }, reply, vi.fn<() => void>(), sent);
-  buttons.get("送信")?.dispatchEvent(new Event("click"));
+  const open = () => {
+    const input = new NodeStub();
+    vi.stubGlobal("document", { createElement: (tag: string) => (tag === "textarea" ? input : new NodeStub()) });
+    const saved = loadDraft(story, reply.threadId);
+    if (!saved) {
+      throw new Error("Expected a saved reply");
+    }
+    showEditor(element("section"), { storyId: story }, saved, vi.fn<() => void>(), sent);
+    return { input, send: buttons.get("送信") };
+  };
+  const { input, send } = open();
+  send?.dispatchEvent(new Event("click"));
   input.isConnected = false;
-  return { reply, sent, story };
+  return { open, post, reply, sent, story };
 };
 
 test("a successful reply clears its draft even after leaving the editor", async () => {
@@ -69,4 +81,25 @@ test("a delayed response preserves a new edit even when the text is identical", 
   saveDraft(story, next);
   await vi.waitFor(() => expect(sent).toHaveBeenCalledOnce());
   expect(loadDraft(story, reply.threadId)).toStrictEqual(next);
+});
+
+test("reopening an in-flight reply cannot send the same edit twice", async () => {
+  expect.hasAssertions();
+  const { open, post, sent } = sendAndLeave();
+  const { send } = open();
+  expect(send).toMatchObject({ disabled: true });
+  send?.dispatchEvent(new Event("click"));
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledOnce());
+  expect(post).toHaveBeenCalledOnce();
+});
+
+test("a reopened reply can be retried after a failed request", async () => {
+  expect.hasAssertions();
+  const { open, post, sent } = sendAndLeave(500);
+  const { send } = open();
+  expect(send).toMatchObject({ disabled: true });
+  await vi.waitFor(() => expect(send).toMatchObject({ disabled: false }));
+  send?.dispatchEvent(new Event("click"));
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledOnce());
+  expect(post).toHaveBeenCalledTimes(2);
 });
