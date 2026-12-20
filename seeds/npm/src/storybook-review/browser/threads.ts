@@ -10,15 +10,6 @@ const request = async (path: string, options: RequestInit) => {
   return response;
 };
 
-const loadThreads = async (signal: AbortSignal): Promise<Thread[]> => {
-  const response = await request("", { cache: "no-store", signal });
-  const data: unknown = await response.json();
-  if (!Array.isArray(data) || !data.every((item) => isThread(item))) {
-    throw new TypeError("Invalid review data");
-  }
-  return data;
-};
-
 export const sendComment = (story: Story, { target, threadId, text }: Draft) =>
   request(threadId === undefined ? "" : `/${threadId}`, {
     body: JSON.stringify(threadId === undefined ? { ...story, target, text: text.trim() } : { text: text.trim() }),
@@ -30,29 +21,36 @@ export const removeThreads = (threads: readonly Thread[]) =>
   Promise.all(threads.map(({ id }) => request(`/${id}`, { method: "DELETE" })));
 
 export const pollThreads = (signal: AbortSignal, receive: (items: Thread[] | undefined) => void) => {
-  let sequence = 0;
+  let snapshot = "";
   let timer: ReturnType<typeof globalThis.setTimeout>;
-  const refresh = () => {
-    if (signal.aborted) {
+  let pending: AbortController | undefined;
+  const read = async (active: AbortSignal) => {
+    const response = await request("", { cache: "no-store", signal: active });
+    const text = await response.text();
+    if (active.aborted || text === snapshot) {
       return;
     }
+    const data: unknown = JSON.parse(text);
+    if (!Array.isArray(data) || !data.every((item) => isThread(item))) {
+      throw new TypeError("Invalid review data");
+    }
+    snapshot = text;
+    receive(data);
+  };
+  const refresh = () => {
     globalThis.clearTimeout(timer);
-    sequence += 1;
-    const current = sequence;
-    loadThreads(signal)
-      .then((next) => {
-        if (signal.aborted || current !== sequence) {
-          return;
-        }
-        receive(next);
-      })
+    pending?.abort();
+    pending = new AbortController();
+    const active = AbortSignal.any([signal, pending.signal]);
+    read(active)
       .catch(() => {
-        if (current === sequence) {
+        if (!active.aborted) {
+          snapshot = "";
           receive(undefined);
         }
       })
       .finally(() => {
-        if (!signal.aborted && current === sequence) {
+        if (!active.aborted) {
           timer = globalThis.setTimeout(refresh, 2000);
         }
       });

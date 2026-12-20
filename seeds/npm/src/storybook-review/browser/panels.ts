@@ -23,35 +23,22 @@ const transcript = (threads: readonly Thread[]) =>
     )
     .join("\n\n");
 
+export const element = <K extends keyof HTMLElementTagNameMap>(tag: K, ...contents: (Node | string)[]) => {
+  const node = document.createElement(tag);
+  node.append(...contents);
+  return node;
+};
+
 export const button = (label: string, act: () => void) => {
-  const node = document.createElement("button");
+  const node = element("button", label);
   node.type = "button";
-  node.textContent = label;
   node.addEventListener("click", act);
   return node;
 };
 
-export const historyOf = (thread?: Thread) => {
-  const history = document.createElement("div");
-  if (thread) {
-    const state = document.createElement("small");
-    state.textContent = status[thread.status];
-    history.append(state);
-    for (const message of thread.messages) {
-      const line = document.createElement("article");
-      const name = document.createElement("small");
-      name.textContent = author[message.author];
-      line.append(name, message.text);
-      history.append(line);
-    }
-  }
-  return history;
-};
-
 const confirmClear = (panel: HTMLElement, items: Thread[], refresh: () => void) => {
-  const dialog = document.createElement("dialog");
-  const title = document.createElement("p");
-  title.textContent = `コメント ${items.length} 件を削除する。この操作は取り消せない。`;
+  const dialog = element("dialog");
+  const title = element("p", `コメント ${items.length} 件を削除する。この操作は取り消せない。`);
   const cancel = button("キャンセル", () => dialog.close());
   const remove = button("削除", () => {
     remove.disabled = true;
@@ -78,21 +65,18 @@ export const showList = (
   open: (thread: Thread) => void,
   refresh: () => void,
 ) => {
-  const list = document.createElement("div");
+  const list = element("div");
   if (threads.length === 0) {
     list.textContent = "コメントなし";
   }
   for (const thread of threads) {
     const entry = button("", () => open(thread));
     entry.className = "entry";
-    const heading = document.createElement("small");
-    heading.textContent = `${thread.storyId} · ${status[thread.status]}`;
-    const last = document.createElement("span");
-    last.textContent = thread.messages.at(-1)?.text ?? "";
+    const heading = element("small", `${thread.storyId} · ${status[thread.status]}`);
+    const last = element("span", thread.messages.at(-1)?.text ?? "");
     entry.append(heading, thread.target.label, last);
     list.append(entry);
   }
-  const actions = document.createElement("footer");
   const copy = button("コピー", () => {
     navigator.clipboard
       .writeText(transcript(threads))
@@ -110,22 +94,16 @@ export const showList = (
   done.disabled = resolved.length === 0;
   all.disabled = threads.length === 0;
   copy.disabled = all.disabled;
-  actions.append(copy, done, all);
-  panel.replaceChildren(list, actions);
+  panel.replaceChildren(list, element("footer", copy, done, all));
 };
 
-export const showEditor = (
-  panel: HTMLElement,
-  history: HTMLElement,
-  story: Story,
-  value: Draft,
-  close: () => void,
-  sent: () => void,
-) => {
+export const showEditor = (panel: HTMLElement, story: Story, value: Draft, close: () => void, refresh: () => void) => {
   const { target, threadId } = value;
-  const label = document.createElement("strong");
-  label.textContent = target.label;
-  const input = document.createElement("textarea");
+  saveDraft(story.storyId, value);
+  const label = element("strong", target.label);
+  const history = element("div");
+  history.hidden = threadId === undefined;
+  const input = element("textarea");
   input.ariaLabel = "コメント";
   input.value = value.text;
   input.placeholder = threadId === undefined ? "コメントを入力" : "返信を入力";
@@ -133,7 +111,12 @@ export const showEditor = (
     send.disabled = true;
     input.readOnly = true;
     sendComment(story, value)
-      .then(sent)
+      .then(() => {
+        if (input.isConnected) {
+          close();
+          refresh();
+        }
+      })
       .catch(() => {
         input.readOnly = false;
         send.disabled = false;
@@ -152,8 +135,17 @@ export const showEditor = (
       send.click();
     }
   });
-  const footer = document.createElement("footer");
-  footer.append(button("キャンセル", close), send);
-  panel.append(label, history, input, footer);
+  panel.append(label, history, input, element("footer", button("キャンセル", close), send));
   input.focus();
+  return (threads: Thread[]) => {
+    const thread = threads.find(({ id }) => id === threadId);
+    history.replaceChildren();
+    if (thread) {
+      history.append(element("small", status[thread.status]));
+      for (const message of thread.messages) {
+        history.append(element("article", element("small", author[message.author]), message.text));
+      }
+      history.scrollTop = history.scrollHeight;
+    }
+  };
 };
