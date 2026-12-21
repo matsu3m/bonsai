@@ -6,6 +6,7 @@ import { locate, startPicking } from "./target.ts";
 import type { Draft } from "./draft.ts";
 import { pollThreads } from "./threads.ts";
 import { style } from "./style.ts";
+import { toolbar } from "./toolbar.ts";
 
 type View =
   | { kind: "closed" | "loading" }
@@ -17,7 +18,7 @@ const pinFor = (thread: Thread, index: number, open: (item: Thread) => void) => 
   const pin = button(String(index + 1), () => open(thread));
   pin.className = "pin";
   pin.dataset.status = thread.status;
-  pin.title = thread.target.label;
+  pin.ariaLabel = `${index + 1} ${thread.target.label}`;
   const place = () => {
     const { bottom, left, right, top } = locate(thread.target);
     pin.hidden = bottom < 0 || left > globalThis.innerWidth;
@@ -53,7 +54,7 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
   const list = iconButton("list", "コメント一覧 (0)");
   const badge = element("span");
   list.append(badge);
-  root.append(element("style", style), pins, panel, element("nav", warning, add, list));
+  root.append(element("style", style), pins, toolbar(panel, element("nav", warning, add, list), signal));
 
   const updatePanel = () => {
     if ("update" in view) {
