@@ -1,6 +1,7 @@
 import type { Story, Thread } from "../protocol.ts";
 import { author, status, transcript } from "./markdown.ts";
 import { discardDraft, saveDraft } from "./draft.ts";
+import { iconButton, setIcon } from "./icons.ts";
 import { removeThreads, sendComment } from "./threads.ts";
 import type { Draft } from "./draft.ts";
 
@@ -59,19 +60,19 @@ export const showList = (
     entry.append(heading, thread.target.label, last);
     list.append(entry);
   }
-  const copy = button("コピー", () => {
+  const copy = iconButton("copy", "コピー", () => {
     navigator.clipboard
       .writeText(transcript(threads))
       .then(() => {
-        copy.textContent = "コピー済み";
+        setIcon(copy, "check", "コピー済み");
       })
       .catch(() => {
-        copy.textContent = "コピー失敗";
+        setIcon(copy, "error", "コピー失敗");
       });
   });
   const resolved = threads.filter((thread) => thread.status === "resolved");
-  const done = button("対応済みを削除", () => confirmClear(panel, resolved, refresh));
-  const all = button("すべて削除", () => confirmClear(panel, threads, refresh));
+  const done = iconButton("clear", "対応済みを削除", () => confirmClear(panel, resolved, refresh));
+  const all = iconButton("trash", "すべて削除", () => confirmClear(panel, threads, refresh));
   all.className = "danger";
   done.disabled = resolved.length === 0;
   all.disabled = threads.length === 0;
@@ -96,8 +97,7 @@ export const showEditor = (
   input.ariaLabel = "コメント";
   input.value = value.text;
   input.placeholder = threadId === undefined ? "コメントを入力" : "返信を入力";
-  const send = element("button", "送信");
-  send.type = "button";
+  const send = iconButton("send", "送信");
   const track = (editId: string) => {
     send.disabled = true;
     pending.set(editId, {
@@ -142,7 +142,7 @@ export const showEditor = (
       send.click();
     }
   });
-  panel.append(label, history, input, element("footer", button("キャンセル", cancel), send));
+  panel.append(label, history, input, element("footer", iconButton("close", "キャンセル", cancel), send));
   input.focus();
   return (threads: Thread[]) => {
     const thread = threads.find(({ id }) => id === threadId);

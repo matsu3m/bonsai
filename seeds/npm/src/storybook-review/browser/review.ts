@@ -1,6 +1,7 @@
 import type { Story, Thread } from "../protocol.ts";
 import { button, element, showEditor, showList } from "./panels.ts";
 import { discardDraft, loadDraft, queueReply, sameDraft, takeReply } from "./draft.ts";
+import { iconButton, setIcon } from "./icons.ts";
 import { locate, startPicking } from "./target.ts";
 import type { Draft } from "./draft.ts";
 import { pollThreads } from "./threads.ts";
@@ -48,8 +49,10 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
 
   let threads: Thread[] = [];
   let view: View = { kind: "loading" };
-  const add = element("button", "コメントを追加");
-  const list = element("button", "コメント一覧 (0)");
+  const add = iconButton("add", "コメントを追加");
+  const list = iconButton("list", "コメント一覧 (0)");
+  const badge = element("span");
+  list.append(badge);
   root.append(element("style", style), pins, panel, element("nav", warning, add, list));
 
   const updatePanel = () => {
@@ -79,7 +82,8 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
       }
       threads = next;
       const active = threads.filter((thread) => thread.status !== "resolved");
-      list.textContent = `コメント一覧 (${active.length})`;
+      list.ariaLabel = `コメント一覧 (${active.length})`;
+      badge.textContent = active.length > 0 ? String(active.length) : "";
       markers = threads
         .filter((item) => item.storyId === storyId)
         .map((item, index) => pinFor(item, index, review.open));
@@ -113,7 +117,11 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
       panel.replaceChildren();
       list.ariaPressed = String(next === "list");
       add.ariaPressed = String(next === "picking");
-      add.textContent = next === "picking" ? "選択を中止" : "コメントを追加";
+      if (next === "picking") {
+        setIcon(add, "close", "選択を中止");
+      } else if (view.kind === "picking") {
+        setIcon(add, "add", "コメントを追加");
+      }
       if (next === "closed") {
         view = { kind: next };
       } else if (next === "picking") {
