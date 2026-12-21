@@ -138,9 +138,17 @@ export const showEditor = (
     saveDraft(story.storyId, value);
   });
   input.addEventListener("keydown", (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !event.isComposing) {
-      send.click();
+    if (event.key !== "Enter" || event.shiftKey || event.altKey) {
+      return;
     }
+    // 変換を確定する Enter では、keydown より先に変換が終了して isComposing が false になることがある。
+    // https://developer.mozilla.org/en-US/docs/Web/API/Element/keydown_event#keydown_events_with_ime
+    // oxlint-disable-next-line unicorn/prefer-keyboard-event-key, typescript/no-deprecated
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
+    event.preventDefault();
+    send.click();
   });
   panel.append(label, history, input, element("footer", iconButton("close", "キャンセル", cancel), send));
   input.focus();
