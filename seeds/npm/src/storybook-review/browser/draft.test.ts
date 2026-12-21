@@ -34,7 +34,7 @@ test("opening a reply from another story preserves both the original draft and u
   expect(loadDraft(story, reply.threadId)).toBeUndefined();
 });
 
-const sendAndLeave = (status = 204) => {
+const setupEditor = (status = 204) => {
   const { reply, story } = setup();
   const post = vi
     .fn<typeof fetch>()
@@ -42,6 +42,9 @@ const sendAndLeave = (status = 204) => {
     .mockResolvedValue(new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", post);
   class NodeStub extends EventTarget {
+    click() {
+      this.dispatchEvent(new Event("click"));
+    }
     focus = vi.fn<() => void>();
     isConnected = true;
     append = vi.fn<() => void>();
@@ -70,11 +73,34 @@ const sendAndLeave = (status = 204) => {
     showEditor(element("section"), { storyId: story }, saved, vi.fn<() => void>(), sent);
     return { input, send: buttons.find((node) => node.ariaLabel === "送信") };
   };
-  const { input, send } = open();
-  send?.dispatchEvent(new Event("click"));
-  input.isConnected = false;
   return { open, post, reply, sent, story };
 };
+
+const sendAndLeave = (status = 204) => {
+  const editor = setupEditor(status);
+  const { input, send } = editor.open();
+  send?.click();
+  input.isConnected = false;
+  return editor;
+};
+
+test("Enter sends a reply while Shift+Enter and IME confirmation stay in the editor", async () => {
+  expect.hasAssertions();
+  const { open, post, sent } = setupEditor();
+  const { input } = open();
+  const enter = (options: { shiftKey?: boolean; isComposing?: boolean; keyCode?: number } = {}) => {
+    const event = Object.assign(new Event("keydown", { cancelable: true }), { key: "Enter", ...options });
+    input.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(enter({ shiftKey: true })).toBe(false);
+  expect(enter({ isComposing: true })).toBe(false);
+  expect(enter({ keyCode: 229 })).toBe(false);
+  expect(post).not.toHaveBeenCalled();
+  expect(enter()).toBe(true);
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledOnce());
+  expect(post).toHaveBeenCalledOnce();
+});
 
 test("a successful reply clears its draft even after leaving the editor", async () => {
   expect.hasAssertions();
