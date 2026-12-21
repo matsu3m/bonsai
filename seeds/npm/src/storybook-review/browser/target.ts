@@ -52,20 +52,35 @@ export const locate = ({ box, path }: Target) => {
   return new DOMRect(box.x - globalThis.scrollX, box.y - globalThis.scrollY, box.width, box.height);
 };
 
+const storyElement = (root: ShadowRoot, { target }: MouseEvent) =>
+  target instanceof Element && target !== root.host && target !== document.documentElement ? target : undefined;
+
+export const listenForContextMenu = (root: ShadowRoot, signal: AbortSignal, pick: (target: Target) => boolean) => {
+  globalThis.addEventListener(
+    "contextmenu",
+    (event) => {
+      const element = storyElement(root, event);
+      if (element && !event.shiftKey && !event.defaultPrevented && pick(describe(element))) {
+        event.preventDefault();
+      }
+    },
+    { signal },
+  );
+};
+
 export const startPicking = (root: ShadowRoot, pick: (target: Target) => void) => {
   const highlight = document.createElement("div");
   highlight.className = "highlight";
   root.append(highlight);
   const controller = new AbortController();
   const options = { capture: true, signal: controller.signal };
-  const outside = (event: MouseEvent) =>
-    event.target instanceof Element && event.target !== root.host && event.target !== document.documentElement;
   globalThis.addEventListener(
     "pointermove",
     (event) => {
-      highlight.hidden = !outside(event);
-      if (!highlight.hidden && event.target instanceof Element) {
-        const { height, width, x, y } = event.target.getBoundingClientRect();
+      const element = storyElement(root, event);
+      highlight.hidden = !element;
+      if (element) {
+        const { height, width, x, y } = element.getBoundingClientRect();
         Object.assign(highlight.style, {
           height: `${height}px`,
           left: `${x}px`,
@@ -79,10 +94,11 @@ export const startPicking = (root: ShadowRoot, pick: (target: Target) => void) =
   globalThis.addEventListener(
     "click",
     (event) => {
-      if (outside(event) && event.target instanceof Element) {
+      const element = storyElement(root, event);
+      if (element) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        pick(describe(event.target));
+        pick(describe(element));
       }
     },
     options,
