@@ -12,10 +12,22 @@ button[aria-pressed=true], .primary, .pin { background: #006b54; color: white }
 .danger, [role=alert] { color: #b13526 }
 nav, section, dialog, .pin { pointer-events: auto; background-color: white; border: 1px solid #d9e2df;
   box-shadow: 0 4px 24px #12262224; border-radius: 14px }
-nav, section { position: absolute; right: 12px; bottom: 12px; max-width: calc(100% - 24px); padding: 5px }
+.tools { position: absolute; inset: 12px; --gap: 8px }
+nav, section { position: absolute; max-width: 100%; padding: 5px }
+nav { touch-action: none; user-select: none }
+nav:active, nav button:active { cursor: grabbing }
+nav svg, nav span { pointer-events: none }
 nav, footer { display: flex; align-items: center; justify-content: space-between; gap: 4px }
-section { display: flex; flex-direction: column; bottom: 68px; width: 344px; padding: 14px; max-height: calc(100% - 80px);
+:where(nav, footer) button[aria-label] { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0 }
+button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round }
+nav button span:not(:empty) { position: absolute; top: -4px; right: -4px; min-width: 16px; padding: 0 4px;
+  color: white; background: #006b54; border-radius: 12px; font: 600 10px/16px system-ui, sans-serif; box-shadow: 0 0 0 2px white }
+section { display: flex; flex-direction: column; bottom: calc(var(--offset) + var(--gap));
+  left: var(--x); translate: calc(-1 * var(--x)) 0;
+  width: 344px; padding: 14px; max-height: calc(100% - var(--offset) - var(--gap));
   overflow: auto; overflow-wrap: anywhere }
+.below section { top: calc(var(--offset) + var(--gap)); bottom: auto }
 section > div { overflow: auto; min-height: 36px }
 section > strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; flex-shrink: 0 }
 section:empty, output:empty { display: none }
@@ -32,14 +44,16 @@ small { color: #55706b; display: block; margin-bottom: 4px }
 .pin[data-status=in_progress] { background: #a54b05 }
 .highlight { position: absolute; outline: 2px solid #00896a; background: #0b96; opacity: .55 }
 @media (max-height: 360px) {
-  nav { right: 6px; bottom: 6px; padding: 2px }
-  section { bottom: 50px; right: 6px; max-height: calc(100% - 56px); padding: 8px }
+  nav button[aria-label] { width: 32px; height: 32px }
+  .tools { inset: 6px; --gap: 6px }
+  nav { padding: 2px }
+  section { padding: 8px }
   section > strong { font-size: 11px }
   textarea { height: 44px; min-height: 38px; margin: 3px 0 }
   button { padding: 5px 8px }
 }
 @media (max-height: 270px) {
-  section:has(textarea) { bottom: 6px; max-height: calc(100% - 12px) }
+  .tools section:has(textarea) { top: auto; bottom: 0; max-height: 100% }
   section:has(textarea) + nav { display: none }
 }
 @media (max-width: 360px) {

@@ -41,24 +41,34 @@ const sendAndLeave = (status = 204) => {
     .mockResolvedValueOnce(new Response(null, { status }))
     .mockResolvedValue(new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", post);
-  const buttons = new Map<string, EventTarget>();
   class NodeStub extends EventTarget {
     focus = vi.fn<() => void>();
     isConnected = true;
-    append(label: string) {
-      buttons.set(label, this);
-    }
+    append = vi.fn<() => void>();
+    replaceChildren = vi.fn<() => void>();
+    setAttribute = vi.fn<() => void>();
+    ariaLabel = "";
   }
   const sent = vi.fn<() => void>();
   const open = () => {
     const input = new NodeStub();
-    vi.stubGlobal("document", { createElement: (tag: string) => (tag === "textarea" ? input : new NodeStub()) });
+    const buttons: NodeStub[] = [];
+    vi.stubGlobal("document", {
+      createElement: (tag: string) => {
+        const node = tag === "textarea" ? input : new NodeStub();
+        if (tag === "button") {
+          buttons.push(node);
+        }
+        return node;
+      },
+      createElementNS: () => new NodeStub(),
+    });
     const saved = loadDraft(story, reply.threadId);
     if (!saved) {
       throw new Error("Expected a saved reply");
     }
     showEditor(element("section"), { storyId: story }, saved, vi.fn<() => void>(), sent);
-    return { input, send: buttons.get("送信") };
+    return { input, send: buttons.find((node) => node.ariaLabel === "送信") };
   };
   const { input, send } = open();
   send?.dispatchEvent(new Event("click"));
