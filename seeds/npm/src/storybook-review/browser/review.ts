@@ -30,6 +30,7 @@ const pinFor = (thread: Thread, index: number, open: (item: Thread) => void) => 
 
 export const mountReview = (story: Story, selectStory: (id: string) => void) => {
   const { storyId } = story;
+  const replyId = takeReply(storyId);
   const controller = new AbortController();
   const { signal } = controller;
   const host = element("div");
@@ -98,8 +99,7 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
       pins.replaceChildren(...markers.map(({ pin }) => pin));
       placePins();
       if (view.kind === "loading") {
-        const id = takeReply(storyId);
-        const reply = threads.find((item) => item.storyId === storyId && item.id === id);
+        const reply = threads.find((item) => item.storyId === storyId && item.id === replyId);
         if (reply) {
           review.open(reply);
         } else {
@@ -159,12 +159,16 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
   );
   globalThis.addEventListener("resize", placePins, { signal });
   globalThis.addEventListener("scroll", placePins, { capture: true, signal });
+  if (replyId === undefined) {
+    review.show(loadDraft(storyId) ?? "closed");
+  }
   review.refresh();
-  return () => {
+  const dispose = () => {
     controller.abort();
     if (view.kind === "picking") {
       view.stop();
     }
     host.remove();
   };
+  return { dispose, placePins };
 };
