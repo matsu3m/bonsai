@@ -1,6 +1,6 @@
 ---
 name: github-pr-creation
-description: GitHub pull request (PR) の作成
+description: GitHub pull request (PR) の作成と更新
 ---
 
 # GitHub PR Creation
@@ -9,7 +9,9 @@ description: GitHub pull request (PR) の作成
 
 - タイトルと本文は日本語で記述する。
 - タイトルと本文は `yomiyasu` skill の `--doc-type pr` と `--doc-type formal` で校正する。
-- 本文は作業対象リポジトリの `.github/pull_request_template.md` に従う。
+- 本文は作業対象リポジトリの PR テンプレート (`.github/pull_request_template.md` など) に従う。指定がなければ、他のスキルの書式よりも [共通テンプレート](assets/pull_request_template.md) を優先する。
+- 一部だけを更新する場合も、タイトルと本文全体を確認し、見出しとその順序をテンプレートに合わせる。
+- 作成・更新後に GitHub 上のタイトルと本文を取得し、反映を確認する。
 
 ## 本文のスタイル
 
