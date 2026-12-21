@@ -30,7 +30,7 @@ section { display: flex; flex-direction: column; bottom: calc(var(--offset) + va
 .below section { top: calc(var(--offset) + var(--gap)); bottom: auto }
 section > div { overflow: auto; min-height: 36px }
 section > strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; flex-shrink: 0 }
-section:empty, output:empty { display: none }
+section:empty, output:empty, nav button span:empty { display: none }
 output { display: block; padding: 6px; max-width: 200px }
 dialog { color: inherit; padding: 16px }
 textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid #c0d0cb; margin: 12px 0 6px }
