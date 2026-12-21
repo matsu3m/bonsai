@@ -1,8 +1,8 @@
-import type { Story, Thread } from "../protocol.ts";
+import type { Story, Target, Thread } from "../protocol.ts";
 import { button, element, showEditor, showList } from "./panels.ts";
 import { discardDraft, loadDraft, queueReply, sameDraft, takeReply } from "./draft.ts";
 import { iconButton, setIcon } from "./icons.ts";
-import { locate, startPicking } from "./target.ts";
+import { listenForContextMenu, locate, startPicking } from "./target.ts";
 import type { Draft } from "./draft.ts";
 import { pollThreads } from "./threads.ts";
 import { style } from "./style.ts";
@@ -76,6 +76,13 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
         selectStory(destination);
       }
     },
+    pick: (target: Target) => {
+      if (view.kind === "editing" && view.draft.text !== "") {
+        return false;
+      }
+      review.show({ target, text: "" });
+      return true;
+    },
     refresh: pollThreads(signal, (next) => {
       warning.textContent = next ? "" : "コメントを取得できなかった。";
       if (!next) {
@@ -126,7 +133,7 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
       if (next === "closed") {
         view = { kind: next };
       } else if (next === "picking") {
-        const stop = startPicking(root, (target) => review.show({ target, text: "" }));
+        const stop = startPicking(root, review.pick);
         view = { kind: next, stop };
       } else if (next === "list") {
         view = { kind: next, update: (items) => showList(panel, items, review.open, review.refresh) };
@@ -138,6 +145,7 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
     },
   };
 
+  listenForContextMenu(root, signal, review.pick);
   add.addEventListener("click", () => review.show(view.kind === "picking" ? "closed" : "picking"));
   list.addEventListener("click", () => review.show(view.kind === "list" ? "closed" : "list"));
   globalThis.addEventListener(
