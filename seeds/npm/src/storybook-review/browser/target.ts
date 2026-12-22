@@ -68,26 +68,25 @@ export const listenForContextMenu = (root: ShadowRoot, signal: AbortSignal, pick
   );
 };
 
-export const startPicking = (root: ShadowRoot, pick: (target: Target) => void) => {
-  const highlight = document.createElement("div");
-  highlight.className = "highlight";
-  root.append(highlight);
+export const placeHighlight = (highlight: HTMLElement, rect?: DOMRect) => {
+  highlight.hidden = !rect;
+  if (rect) {
+    Object.assign(highlight.style, {
+      height: `${rect.height}px`,
+      left: `${rect.x}px`,
+      top: `${rect.y}px`,
+      width: `${rect.width}px`,
+    });
+  }
+};
+
+export const startPicking = (root: ShadowRoot, highlight: HTMLElement, pick: (target: Target) => void) => {
   const controller = new AbortController();
   const options = { capture: true, signal: controller.signal };
   globalThis.addEventListener(
     "pointermove",
     (event) => {
-      const element = storyElement(root, event);
-      highlight.hidden = !element;
-      if (element) {
-        const { height, width, x, y } = element.getBoundingClientRect();
-        Object.assign(highlight.style, {
-          height: `${height}px`,
-          left: `${x}px`,
-          top: `${y}px`,
-          width: `${width}px`,
-        });
-      }
+      placeHighlight(highlight, storyElement(root, event)?.getBoundingClientRect());
     },
     options,
   );
@@ -103,8 +102,5 @@ export const startPicking = (root: ShadowRoot, pick: (target: Target) => void) =
     },
     options,
   );
-  return () => {
-    controller.abort();
-    highlight.remove();
-  };
+  return () => controller.abort();
 };

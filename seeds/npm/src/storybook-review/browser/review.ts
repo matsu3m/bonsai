@@ -2,7 +2,7 @@ import type { Story, Target, Thread } from "../protocol.ts";
 import { button, element, showEditor, showList } from "./panels.ts";
 import { discardDraft, loadDraft, queueReply, sameDraft, takeReply } from "./draft.ts";
 import { iconButton, setIcon } from "./icons.ts";
-import { listenForContextMenu, locate, startPicking } from "./target.ts";
+import { listenForContextMenu, locate, placeHighlight, startPicking } from "./target.ts";
 import type { Draft } from "./draft.ts";
 import { pollThreads } from "./threads.ts";
 import { style } from "./style.ts";
@@ -41,21 +41,28 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
   panel.ariaLabel = "レビュー";
   const warning = element("output");
   warning.role = "alert";
+  const highlight = element("div");
+  highlight.className = "highlight";
+  highlight.hidden = true;
   const pins = element("div");
+  let view: View = { kind: "loading" };
+  const highlightDraft = () => placeHighlight(highlight, view.kind === "editing" ? locate(view.draft.target) : undefined);
   let markers: ReturnType<typeof pinFor>[] = [];
   const placePins = () => {
+    if (view.kind === "editing") {
+      highlightDraft();
+    }
     for (const marker of markers) {
       marker.place();
     }
   };
 
   let threads: Thread[] = [];
-  let view: View = { kind: "loading" };
   const add = iconButton("add", "コメントを追加");
   const list = iconButton("list", "コメント一覧 (0)");
   const badge = element("span");
   list.append(badge);
-  root.append(element("style", style), pins, toolbar(panel, element("nav", warning, add, list), signal));
+  root.append(element("style", style), highlight, pins, toolbar(panel, element("nav", warning, add, list), signal));
 
   const updatePanel = () => {
     if ("update" in view) {
@@ -133,7 +140,7 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
       if (next === "closed") {
         view = { kind: next };
       } else if (next === "picking") {
-        const stop = startPicking(root, review.pick);
+        const stop = startPicking(root, highlight, review.pick);
         view = { kind: next, stop };
       } else if (next === "list") {
         view = { kind: next, update: (items) => showList(panel, items, review.open, review.refresh) };
@@ -141,6 +148,7 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
         const update = showEditor(panel, story, next, review.cancel, review.sent);
         view = { draft: next, kind: "editing", update };
       }
+      highlightDraft();
       updatePanel();
     },
   };

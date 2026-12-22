@@ -42,7 +42,7 @@ small { color: #55706b; display: block; margin-bottom: 4px }
   background: #006b54; border: 2px solid white; border-bottom-left-radius: 3px }
 .pin[data-status=resolved] { background: #647473 }
 .pin[data-status=in_progress] { background: #a54b05 }
-.highlight { position: absolute; outline: 2px solid #00896a; background: #0b96; opacity: .55 }
+.highlight { position: absolute; outline: 2px solid #00896a; background: #00896a14 }
 @media (max-height: 360px) {
   nav button[aria-label] { width: 32px; height: 32px }
   .tools { inset: 6px; --gap: 6px }
