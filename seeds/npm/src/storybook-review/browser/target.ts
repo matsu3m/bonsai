@@ -90,17 +90,23 @@ export const startPicking = (root: ShadowRoot, highlight: HTMLElement, pick: (ta
     },
     options,
   );
-  globalThis.addEventListener(
-    "click",
-    (event) => {
-      const element = storyElement(root, event);
-      if (element) {
+  // クリックの成立前に開くメニューや選択欄が、入力欄のフォーカスを奪うことを防ぐため、押下と解放も止める。
+  for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"] as const) {
+    globalThis.addEventListener(
+      name,
+      (event) => {
+        const element = storyElement(root, event);
+        if (!element) {
+          return;
+        }
         event.preventDefault();
         event.stopImmediatePropagation();
-        pick(describe(element));
-      }
-    },
-    options,
-  );
+        if (name === "click") {
+          pick(describe(element));
+        }
+      },
+      options,
+    );
+  }
   return () => controller.abort();
 };
