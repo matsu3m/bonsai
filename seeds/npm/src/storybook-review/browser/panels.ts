@@ -20,6 +20,7 @@ export const button = (label: string, act: () => void) => {
 
 const confirmClear = (panel: HTMLElement, items: Thread[], refresh: () => void) => {
   const dialog = element("dialog");
+  dialog.setAttribute("closedby", "any");
   const title = element("p", `コメント ${items.length} 件を削除する。この操作は取り消せない。`);
   const cancel = button("キャンセル", () => dialog.close());
   const remove = button("削除", () => {

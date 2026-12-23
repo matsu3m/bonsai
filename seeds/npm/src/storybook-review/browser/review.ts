@@ -165,6 +165,17 @@ export const mountReview = (story: Story, selectStory: (id: string) => void) => 
     },
     { signal },
   );
+  globalThis.addEventListener(
+    "pointerdown",
+    (event) => {
+      const dismissible = view.kind === "list" || (view.kind === "editing" && view.draft.text === "");
+      // Story の play 関数が発火するイベントでは閉じないように、利用者の操作に限定する。
+      if (dismissible && event.isTrusted && event.target !== host) {
+        review.cancel();
+      }
+    },
+    { capture: true, signal },
+  );
   globalThis.addEventListener("resize", placePins, { signal });
   globalThis.addEventListener("scroll", placePins, { capture: true, signal });
   if (replyId === undefined) {
