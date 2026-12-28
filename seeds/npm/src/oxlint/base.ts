@@ -38,6 +38,8 @@ export default defineConfig({
     "import/prefer-default-export": "off",
     // 元のデータを変更せずに変換するには、map 内でのオブジェクトコピーが必要になるため。
     "oxc/no-map-spread": "off",
+    // typescript/no-empty-object-type が許可する単一継承の空の interface まで禁止するため。
+    "typescript/no-empty-interface": "off",
     // 外部 API が返す null をそのまま扱い、undefined へ置き換えるためだけの変換処理を増やさないため。
     "unicorn/no-null": "off",
     // 同じ操作の検証を expect 数で分割すると、準備と操作が重複するため。
