@@ -4,14 +4,16 @@
 
 ## コミット前の日本語校正
 
-`@matsu3m/bonsai` と Lefthook を導入し、`lefthook.yml` に以下の設定を追加する。`ja-style.yml` を使っている場合は参照先を置き換える。初回は `pnpm exec lefthook install` を実行する。
+`@matsu3m/bonsai` と Lefthook を導入し、`lefthook.yml` に以下の設定を追加する。初回は `pnpm exec lefthook install` を実行する。
 
 ```yaml
 extends:
-  - node_modules/@matsu3m/bonsai/configs/lefthook/proofread.yml
+  - node_modules/@matsu3m/bonsai/configs/lefthook/base.yml
 ```
 
-`bonsai proofread --staged` はステージした変更の表記を検査する。表記に問題がなく、校正対象の日本語があれば、コメント、Markdown 本文、テスト名、JavaScript と TypeScript のエラー文などから抽出した文章を Claude Code (Fable) に送る。送信にはログインと通信が必要になる。表記だけを検査する場合は `ja-style.yml` を使う。
+`base.yml` はコミット前に `bonsai proofread --staged` を実行する。ステージした変更の表記を検査し、問題がなければ校正対象の日本語を Claude Code (Fable) に送る。対象はコメント、Markdown 本文、テスト名、JavaScript と TypeScript のエラー文などである。送信にはログインと通信が必要になる。
+
+従来の `ja-style.yml` は廃止した。AI 校正を使う場合は参照先を `base.yml` に変更する。表記だけを検査する場合は `ja-style.yml` の参照を削除し、`pre-commit` で `pnpm exec ja-style check --staged` を実行する。
 
 Codex を使う場合は上の設定の代わりに以下を指定する。
 
