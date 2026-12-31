@@ -21,8 +21,7 @@
     "configs"
   ],
   "bin": {
-    "bonsai": "./dist/cli/index.js",
-    "ja-style": "./dist/ja-style/cli.js"
+    "bonsai": "./dist/cli/index.js"
   },
   "exports": {
     "./oxfmt/base": "./dist/oxfmt/base.js",

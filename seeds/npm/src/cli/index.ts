@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 import { dirname, join } from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { plan, read } from "../sync/plan.ts";
 
 const main = async () => {
   const [command, ...targets] = process.argv.slice(2);
+  if (command === "ja-style") {
+    const { jaStyle } = await import("../ja-style/cli.ts");
+    return jaStyle(targets);
+  }
   if (command === "proofread") {
     const { proofread } = await import("../proofread/cli.ts");
     return proofread(targets);
@@ -13,6 +16,7 @@ const main = async () => {
     const { review } = await import("../storybook-review/cli.ts");
     return review(targets);
   }
+  const { plan, read } = await import("../sync/plan.ts");
   if (command === "init") {
     const config = { targets: targets.length === 0 ? ["editorconfig"] : targets };
     plan(process.cwd(), config);
@@ -21,7 +25,7 @@ const main = async () => {
     return 0;
   }
   if ((command !== "check" && command !== "sync") || targets.length > 0) {
-    console.error("Usage: bonsai init [editorconfig mise pnpm rust] | check | sync | proofread | storybook-review");
+    console.error("Usage: bonsai init [editorconfig mise pnpm rust] | check | sync | ja-style | proofread | storybook-review");
     return 2;
   }
   const source = read("bonsai.json");

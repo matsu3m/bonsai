@@ -11,17 +11,25 @@ extends:
   - node_modules/@matsu3m/bonsai/configs/lefthook/base.yml
 ```
 
-`base.yml` はコミット前に `bonsai proofread --staged` を実行する。ステージした変更の表記を検査し、問題がなければ校正対象の日本語を Claude Code (Fable) に送る。対象はコメント、Markdown 本文、テスト名、JavaScript と TypeScript のエラー文などである。送信にはログインと通信が必要になる。
+`base.yml` はコミット前に以下の順で検査を実行する。
 
-従来の `ja-style.yml` は廃止した。AI 校正を使う場合は参照先を `base.yml` に変更する。表記だけを検査する場合は `ja-style.yml` の参照を削除し、`pre-commit` で `pnpm exec ja-style check --staged` を実行する。
+1. `bonsai ja-style check --staged` でステージ済みの変更を検査する。表記違反があれば AI を呼び出さずにコミットを止める。
+2. `bonsai proofread --staged` がコメント、Markdown 本文、テスト名、JavaScript と TypeScript のエラー文などから日本語を抽出し、Claude Code (Fable) に校正を依頼する。送信にはログインと通信が必要になる。
+
+従来の `ja-style.yml` は廃止した。AI 校正を使う場合は参照先を `base.yml` に変更する。表記だけを検査する場合は `ja-style.yml` の参照を削除し、`pre-commit` で `pnpm exec bonsai ja-style check --staged` を実行する。スクリプトで `ja-style` を直接呼び出している場合も、`bonsai ja-style` に置き換える。
 
 Codex を使う場合は上の設定の代わりに以下を指定する。
 
 ```yaml
 pre-commit:
   jobs:
-    - name: proofread
-      run: pnpm exec bonsai proofread --staged --reviewer codex
+    - group:
+        piped: true
+        jobs:
+          - name: ja-style
+            run: pnpm exec bonsai ja-style check --staged
+          - name: proofread
+            run: pnpm exec bonsai proofread --staged --reviewer codex
 ```
 
 校正はファイルを書き換えない。誤字などの指摘があれば、該当箇所を修正して再ステージする。表現の好みによる提案はコミットを妨げない。認証や通信の失敗、判定漏れがあるとコミットを中止する。

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 
-const CLI = join(import.meta.dirname, "cli.ts");
+const CLI = join(import.meta.dirname, "../cli/index.ts");
 
 let repo = "";
 
@@ -12,7 +12,7 @@ const git = (...args: string[]) => {
   spawnSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: repo });
 };
 const cli = (...args: string[]) => {
-  const result = spawnSync("node", [CLI, ...args], { cwd: repo, encoding: "utf8" });
+  const result = spawnSync("node", [CLI, "ja-style", ...args], { cwd: repo, encoding: "utf8" });
   return { status: result.status, stderr: result.stderr };
 };
 const put = (file: string, text: string) => {
@@ -143,7 +143,7 @@ test("存在しないファイルや不正なオプションを指定すると�
     expect(cli("--help").status).toBe(0);
     expect(cli("check", "--base").status).toBe(2);
     expect(cli("check").status).toBe(2);
-    expect(cli("fix", "--staged").stderr).toContain("ja-style check --staged");
+    expect(cli("fix", "--staged").stderr).toContain("bonsai ja-style check --staged");
     put("-example.md", "本文。");
     expect(cli("check", "--", "-example.md").status).toBe(0);
   });

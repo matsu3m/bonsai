@@ -37,7 +37,7 @@ ${body}
       input,
       timeout: 5000,
     });
-  return { git, log, reply, reviewer, run, write };
+  return { cwd, git, log, reply, reviewer, run, write };
 };
 
 test("checks the index once without sending unrelated code or unstaged text", () => {
@@ -59,16 +59,47 @@ test("checks the index once without sending unrelated code or unstaged text", ()
   expect(request.match(/"id":0/gu)).toHaveLength(1);
 });
 
-test("skips the reviewer when no Japanese prose changed or a mechanical check failed", () => {
+test("skips the reviewer when no Japanese prose changed", () => {
   const { git, log, reply, run, write } = fixture();
   reply([]);
   write("a.ts", 'const a = "変数"; // English\n');
   git("add", "a.ts");
   expect(run().status).toBe(0);
+  expect(existsSync(log)).toBe(false);
+});
+
+test("leaves spacing checks to ja-style when invoked directly", () => {
+  const { git, log, reply, run, write } = fixture();
+  reply([pass]);
   write("a.ts", "// 日本語API\n");
   git("add", "a.ts");
-  expect(run().status).toBe(1);
+  expect(run().status).toBe(0);
+  expect(readFileSync(log, "utf8")).toContain("日本語API");
+});
+
+test("runs proofread only after ja-style passes even with parallel pre-commit jobs", () => {
+  const { cwd, git, log, reply, write } = fixture();
+  write("package.json", "{}");
+  write("lefthook.yml", `extends: [${JSON.stringify(resolve("configs/lefthook/base.yml"))}]\npre-commit:\n  parallel: true\n`);
+  write("bonsai", `#!/bin/sh\nexec node "${resolve("src/cli/index.ts")}" "$@"\n`);
+  chmodSync(join(cwd, "bonsai"), 0o755);
+  reply([pass]);
+  const check = (text: string) => {
+    write("a.md", text);
+    git("add", "a.md");
+    return spawnSync("lefthook", ["run", "pre-commit"], {
+      cwd,
+      encoding: "utf8",
+      env: { ...process.env, PATH: cwd + delimiter + process.env.PATH },
+    });
+  };
+  const invalid = check("日本語API");
+  expect(invalid.status).toBe(1);
+  expect(invalid.stdout + invalid.stderr).toContain("space-between");
   expect(existsSync(log)).toBe(false);
+  const valid = check("日本語 API");
+  expect(valid.status, valid.stdout + valid.stderr).toBe(0);
+  expect(readFileSync(log, "utf8")).toContain("日本語 API");
 });
 
 test("checks test titles and error messages with Codex", () => {

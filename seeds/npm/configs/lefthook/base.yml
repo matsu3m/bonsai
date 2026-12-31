@@ -1,4 +1,9 @@
 pre-commit:
   jobs:
-    - name: proofread
-      run: pnpm exec bonsai proofread --staged
+    - group:
+        piped: true
+        jobs:
+          - name: ja-style
+            run: pnpm exec bonsai ja-style check --staged
+          - name: proofread
+            run: pnpm exec bonsai proofread --staged
