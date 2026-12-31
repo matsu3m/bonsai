@@ -24,7 +24,7 @@ const processFile = (command: "check" | "fix", file: string, all: boolean, base:
   return result.violations.length > 0;
 };
 
-export const jaStyle = (args: string[]): number => {
+const main = (args: string[]): number => {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     args,
@@ -64,4 +64,15 @@ export const jaStyle = (args: string[]): number => {
     }
   }
   return failed ? 1 : 0;
+};
+
+export const jaStyle = (args: string[]): number => {
+  try {
+    return main(args);
+  } catch (error) {
+    if (error instanceof TypeError && "code" in error && String(error.code).startsWith("ERR_PARSE_ARGS_")) {
+      throw new Error(usage, { cause: error });
+    }
+    throw error;
+  }
 };

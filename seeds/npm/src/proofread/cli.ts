@@ -4,10 +4,9 @@ import { stagedFiles, stagedLines, stagedSnapshot, stagedSource } from "../ja-st
 import { JAPANESE } from "../ja-style/rules.ts";
 import type { Target } from "./review.ts";
 import { parseArgs } from "node:util";
-import { readFileSync } from "node:fs";
 import { runReviewer } from "./runner.ts";
 
-const usage = "Usage: bonsai proofread (--staged | --stdin) [--reviewer claude|codex]";
+const usage = "Usage: bonsai proofread --staged [--reviewer claude|codex]";
 
 export const proofread = (args: string[]) => {
   const { values } = parseArgs({
@@ -15,20 +14,19 @@ export const proofread = (args: string[]) => {
     options: {
       reviewer: { default: "claude", type: "string" },
       staged: { default: false, type: "boolean" },
-      stdin: { default: false, type: "boolean" },
     },
   });
-  const { reviewer, staged, stdin } = values;
-  if (staged === stdin || (reviewer !== "claude" && reviewer !== "codex")) {
+  const { reviewer, staged } = values;
+  if (!staged || (reviewer !== "claude" && reviewer !== "codex")) {
     throw new Error(usage);
   }
-  const snapshot = staged ? stagedSnapshot() : undefined;
+  const snapshot = stagedSnapshot();
   const targets: Target[] = [];
-  for (const file of staged ? stagedFiles().filter((path) => isSupported(path)) : ["stdin.md"]) {
-    const source = staged ? stagedSource(file) : readFileSync(0, "utf8");
-    const changed = staged ? stagedLines(file) : null;
+  for (const file of stagedFiles().filter((path) => isSupported(path))) {
+    const source = stagedSource(file);
+    const changed = stagedLines(file);
     for (const { number, text } of extract(file, source, "proofread").lines) {
-      if ((changed === null || changed.has(number)) && JAPANESE.test(text)) {
+      if (changed.has(number) && JAPANESE.test(text)) {
         targets.push({ file, line: number, text: text.trim() });
       }
     }
@@ -41,7 +39,7 @@ export const proofread = (args: string[]) => {
     }
     ({ failed } = result);
   }
-  if (staged && snapshot !== stagedSnapshot()) {
+  if (snapshot !== stagedSnapshot()) {
     throw new Error("The Git index changed during proofreading. Run again.");
   }
   return failed ? 1 : 0;

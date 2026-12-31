@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { dirname, join } from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { plan, read } from "../sync/plan.ts";
 
 const main = async () => {
   const [command, ...targets] = process.argv.slice(2);
@@ -16,7 +17,6 @@ const main = async () => {
     const { review } = await import("../storybook-review/cli.ts");
     return review(targets);
   }
-  const { plan, read } = await import("../sync/plan.ts");
   if (command === "init") {
     const config = { targets: targets.length === 0 ? ["editorconfig"] : targets };
     plan(process.cwd(), config);

@@ -138,7 +138,9 @@ test("存在しないファイルや不正なオプションを指定すると�
   expect.hasAssertions();
   withRepo(() => {
     expect(cli("check", "missing.md").status).toBe(2);
-    expect(cli("check", "--unknown").status).toBe(2);
+    const unknown = cli("check", "--unknown");
+    expect(unknown.status).toBe(2);
+    expect(unknown.stderr).toContain("使い方");
     expect(cli("check", "--all", "--base", "HEAD", "a.md").status).toBe(2);
     expect(cli("--help").status).toBe(0);
     expect(cli("check", "--base").status).toBe(2);

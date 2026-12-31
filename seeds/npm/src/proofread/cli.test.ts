@@ -29,12 +29,11 @@ ${body}
     const output = JSON.stringify({ is_error: false, structured_output: { results } });
     reviewer("claude", `console.log(${JSON.stringify(output)})`);
   };
-  const run = (args: string[] = ["--staged"], input = "") =>
+  const run = (args: string[] = ["--staged"]) =>
     spawnSync(process.execPath, [resolve("src/cli/index.ts"), "proofread", ...args], {
       cwd,
       encoding: "utf8",
       env: { ...process.env, PATH: cwd + delimiter + process.env.PATH },
-      input,
       timeout: 5000,
     });
   return { cwd, git, log, reply, reviewer, run, write };
@@ -114,17 +113,21 @@ test("checks test titles and error messages with Codex", () => {
   expect(readFileSync(log, "utf8")).toContain("検査する");
 });
 
-test("reports optional advice without blocking a PR description", () => {
-  const { reply, run } = fixture();
+test("reports optional advice without blocking a commit", () => {
+  const { git, reply, run, write } = fixture();
+  write("a.md", "対象を確認する。");
+  git("add", "a.md");
   reply([{ ...typo, quote: "対象", rule: "advice", suggestion: "範囲" }]);
-  const result = run(["--stdin"], "対象を確認する。");
+  const result = run();
   expect(result.status).toBe(0);
-  expect(result.stderr).toContain("stdin.md:1 [advice]");
+  expect(result.stderr).toContain("a.md:1 [advice]");
 });
 
 test("rejects missing, duplicated and ungrounded results", () => {
   expect.hasAssertions();
-  const { reply, run } = fixture();
+  const { git, reply, run, write } = fixture();
+  write("a.md", "変更する。\n保存する。");
+  git("add", "a.md");
   const second = { ...pass, id: 1 };
   for (const results of [
     [pass],
@@ -133,16 +136,18 @@ test("rejects missing, duplicated and ungrounded results", () => {
     [{ ...pass, rule: "other" }, second],
   ]) {
     reply(results);
-    expect(run(["--stdin"], "変更する。\n保存する。").status).toBe(2);
+    expect(run().status).toBe(2);
   }
 });
 
 test("fails closed when the reviewer fails or returns invalid JSON", () => {
   expect.hasAssertions();
-  const { reviewer, run } = fixture();
+  const { git, reviewer, run, write } = fixture();
+  write("a.md", "保存する。");
+  git("add", "a.md");
   for (const body of ["process.exit(1)", "console.log('invalid')", "console.log('{}')"]) {
     reviewer("claude", body);
-    expect(run(["--stdin"], "保存する。").status).toBe(2);
+    expect(run().status).toBe(2);
   }
 });
 
