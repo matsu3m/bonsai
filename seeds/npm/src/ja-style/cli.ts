@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { analyze, isSupported } from "./analyze.ts";
 import { changedLines, stagedFiles, stagedLines, stagedSource } from "./diff.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -6,9 +5,9 @@ import { parseArgs } from "node:util";
 
 const usage = [
   "使い方:",
-  "  ja-style check --staged  ステージ済みの変更を検査する。",
-  "  ja-style fix README.md  README.md の変更箇所を修正する。",
-  "  ja-style <check|fix> [--all | --base REF] [--] FILE...",
+  "  bonsai ja-style check --staged  ステージ済みの変更を検査する。",
+  "  bonsai ja-style fix README.md  README.md の変更箇所を修正する。",
+  "  bonsai ja-style <check|fix> [--all | --base REF] [--] FILE...",
 ].join("\n");
 
 const processFile = (command: "check" | "fix", file: string, all: boolean, base: string, staged: boolean): boolean => {
@@ -25,9 +24,10 @@ const processFile = (command: "check" | "fix", file: string, all: boolean, base:
   return result.violations.length > 0;
 };
 
-const main = (): number => {
+const main = (args: string[]): number => {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
+    args,
     options: {
       all: { type: "boolean" },
       base: { type: "string" },
@@ -66,13 +66,13 @@ const main = (): number => {
   return failed ? 1 : 0;
 };
 
-try {
-  process.exitCode = main();
-} catch (error) {
-  if (error instanceof TypeError && "code" in error && String(error.code).startsWith("ERR_PARSE_ARGS_")) {
-    console.error(usage);
-  } else {
-    console.error(error instanceof Error ? error.message : String(error));
+export const jaStyle = (args: string[]): number => {
+  try {
+    return main(args);
+  } catch (error) {
+    if (error instanceof TypeError && "code" in error && String(error.code).startsWith("ERR_PARSE_ARGS_")) {
+      throw new Error(usage, { cause: error });
+    }
+    throw error;
   }
-  process.exitCode = 2;
-}
+};

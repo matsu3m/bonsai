@@ -21,15 +21,14 @@
     "configs"
   ],
   "bin": {
-    "bonsai": "./dist/cli/index.js",
-    "ja-style": "./dist/ja-style/cli.js"
+    "bonsai": "./dist/cli/index.js"
   },
   "exports": {
     "./oxfmt/base": "./dist/oxfmt/base.js",
     "./oxlint/base": "./dist/oxlint/base.js",
     "./oxlint/react": "./dist/oxlint/react.js",
     "./typescript/base.json": "./configs/typescript/base.json",
-    "./lefthook/ja-style.yml": "./configs/lefthook/ja-style.yml",
+    "./lefthook/base.yml": "./configs/lefthook/base.yml",
     "./storybook-review": "./dist/storybook-review/preset.js"
   },
   "scripts": {

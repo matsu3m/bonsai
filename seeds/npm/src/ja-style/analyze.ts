@@ -94,15 +94,15 @@ const GENERATED_MARK = /@generated|do not edit|auto-?generated|code generated/iu
 const isGenerated = (file: string, source: string): boolean =>
   GENERATED_NAME.test(basename(file)) || GENERATED_MARK.test(source.split("\n", 10).join("\n"));
 
-const extract = (file: string, source: string): Extraction => {
+export const extract = (file: string, source: string, mode: "style" | "proofread"): Extraction => {
   const syntax = syntaxOf(file);
-  if (syntax === undefined) {
+  if (syntax === undefined || isGenerated(file, source)) {
     return { lines: [], periods: [] };
   }
   if (syntax.kind === "markdown") {
     return extractMarkdown(source);
   }
-  return extractComments(source, syntax.syntax, titleSyntax(file, syntax.syntax));
+  return extractComments(source, syntax.syntax, titleSyntax(file, syntax.syntax), mode);
 };
 
 // 混在のときも付ける側にそろえるのは、2 文以上の文章がある場合の修正方向と同じにするため。
@@ -129,11 +129,11 @@ export const analyze = (
   source: string,
   changed: ReadonlySet<number> | null,
 ): { violations: Violation[]; fixed: string } => {
-  if (isGenerated(file, source)) {
+  const extraction = extract(file, source, "style");
+  if (extraction.lines.length === 0 && extraction.periods.length === 0) {
     return { fixed: source, violations: [] };
   }
   const original = source.split("\n");
-  const extraction = extract(file, source);
   const ignored = (number: number) =>
     original[number - 1]?.includes(IGNORE) === true || original[number - 2]?.includes(IGNORE_NEXT) === true;
   const touched = (number: number) => changed === null || changed.has(number);

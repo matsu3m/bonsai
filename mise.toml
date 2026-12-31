@@ -11,4 +11,4 @@ lefthook = "2.2.4"
 run = ["pnpm --dir seeds/npm install --frozen-lockfile", "lefthook install"]
 
 [tasks.check]
-run = ["pnpm --dir seeds/npm run check", "git ls-files -z | xargs -0 node seeds/npm/src/ja-style/cli.ts check --all --"]
+run = ["pnpm --dir seeds/npm run check", "git ls-files -z | xargs -0 node seeds/npm/src/cli/index.ts ja-style check --all --"]

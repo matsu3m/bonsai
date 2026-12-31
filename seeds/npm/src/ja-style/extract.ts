@@ -172,12 +172,19 @@ export const extractMarkdown = (source: string): Extraction => {
 
 const JS_TITLE =
   /\b(?:describe|it|(?<!\.\s*)test|suite|context)(?:\.(?:only|skip|todo|concurrent|sequential|fails|step|each(?:\([^()\n]*\))?))*\s*\(\s*(?<quote>["'`])(?<title>(?:\\.|(?!\k<quote>)[^\\\n])*)\k<quote>/dgu;
+const JS_ERROR =
+  /\b(?:new\s+)?(?:[A-Z]\w*)?Error\s*\(\s*(?<quote>["'`])(?<title>(?:\\.|(?!\k<quote>)[^\\\n])*)\k<quote>/dgu;
 const GO_RUN = /\bt\.Run\(\s*"(?<title>(?:\\.|[^"\\\n])*)"/dgu;
 const GO_CASE = /^[ \t]*(?:name|desc|description|title)\s*:\s*"(?<title>(?:\\.|[^"\\\n])*)"/dgmu;
 
 export type TitleSyntax = "js" | "go" | "go-test";
 
-const extractTitles = (source: string, syntax: TitleSyntax, stringStarts: ReadonlySet<number>): CommentLine[] => {
+const extractStrings = (
+  source: string,
+  syntax: TitleSyntax,
+  stringStarts: ReadonlySet<number>,
+  mode: "style" | "proofread",
+): CommentLine[] => {
   const lineStarts = [0];
   for (let k = 0; k < source.length; k += 1) {
     if (source[k] === "\n") {
@@ -196,6 +203,9 @@ const extractTitles = (source: string, syntax: TitleSyntax, stringStarts: Readon
   };
   if (syntax === "js") {
     collect(JS_TITLE);
+    if (mode === "proofread") {
+      collect(JS_ERROR);
+    }
   } else {
     collect(GO_RUN);
     if (syntax === "go-test") {
@@ -205,7 +215,12 @@ const extractTitles = (source: string, syntax: TitleSyntax, stringStarts: Readon
   return lines;
 };
 
-export const extractComments = (source: string, syntax: CommentSyntax, titles?: TitleSyntax): Extraction => {
+export const extractComments = (
+  source: string,
+  syntax: CommentSyntax,
+  titles?: TitleSyntax,
+  mode: "style" | "proofread" = "style",
+): Extraction => {
   const lines: CommentLine[] = [];
   const periods: PeriodTarget[] = [];
   // 文字列に含まれるコード例を除外するため、コメントの走査時に記録した文字列の開始位置と照合する。
@@ -222,7 +237,7 @@ export const extractComments = (source: string, syntax: CommentSyntax, titles?: 
     }
   }
   if (titles !== undefined && stringStarts !== undefined) {
-    lines.push(...extractTitles(source, titles, stringStarts));
+    lines.push(...extractStrings(source, titles, stringStarts, mode));
   }
   return { lines, periods };
 };

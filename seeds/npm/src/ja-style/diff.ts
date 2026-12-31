@@ -35,5 +35,8 @@ export const stagedFiles = () =>
 
 export const stagedSource = (file: string) => git(["show", `:${file}`]);
 
+export const stagedSnapshot = () =>
+  git(["diff", "--cached", "--raw", "--no-abbrev", "--no-ext-diff", "--no-textconv", "-z"]);
+
 export const stagedLines = (file: string) =>
   parseChangedLines(git(["--literal-pathspecs", "diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--", file]));

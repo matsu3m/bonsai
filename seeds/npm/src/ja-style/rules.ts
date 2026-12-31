@@ -6,7 +6,7 @@ type TokenType = "japanese" | "fullwidth" | "alphanumeric" | "code" | "parenOpen
 
 export type Token = { type: TokenType; start: number; end: number; text: string; masked: boolean };
 
-const JAPANESE = /[ぁ-ゖァ-ヺー々㐀-䶿一-鿿ｦ-ﾟ]/u;
+export const JAPANESE = /[ぁ-ゖァ-ヺー々㐀-䶿一-鿿ｦ-ﾟ]/u;
 const FULLWIDTH_SYMBOL = /[　-〿・＀-･ﾠ-￯‐-―‘-‟…]/u;
 const URL_AT = /https?:\/\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+/uy;
 const ALPHANUMERIC = /[A-Za-z0-9]/u;

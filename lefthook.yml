@@ -1,4 +1,7 @@
 pre-commit:
+  piped: true
   jobs:
     - name: ja-style
-      run: node seeds/npm/src/ja-style/cli.ts check --staged
+      run: node seeds/npm/src/cli/index.ts ja-style check --staged
+    - name: proofread
+      run: node seeds/npm/src/cli/index.ts proofread --staged
