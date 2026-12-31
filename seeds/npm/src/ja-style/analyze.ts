@@ -1,9 +1,9 @@
+import type { CommentLine, CommentSyntax } from "./comments.ts";
 import type { Extraction, PeriodTarget, TitleSyntax } from "./extract.ts";
 import type { PeriodInfo, RuleId } from "./rules.ts";
 import { basename, extname } from "node:path";
 import { checkText, missingFinalPeriod, normalizeText, periodInfo } from "./rules.ts";
 import { extractComments, extractMarkdown } from "./extract.ts";
-import type { CommentSyntax } from "./comments.ts";
 
 export type Violation = { file: string; line: number; column: number; rule: RuleId; message: string };
 
@@ -94,7 +94,7 @@ const GENERATED_MARK = /@generated|do not edit|auto-?generated|code generated/iu
 const isGenerated = (file: string, source: string): boolean =>
   GENERATED_NAME.test(basename(file)) || GENERATED_MARK.test(source.split("\n", 10).join("\n"));
 
-const extract = (file: string, source: string): Extraction => {
+const extract = (file: string, source: string, mode: "style" | "proofread"): Extraction => {
   const syntax = syntaxOf(file);
   if (syntax === undefined) {
     return { lines: [], periods: [] };
@@ -102,7 +102,7 @@ const extract = (file: string, source: string): Extraction => {
   if (syntax.kind === "markdown") {
     return extractMarkdown(source);
   }
-  return extractComments(source, syntax.syntax, titleSyntax(file, syntax.syntax));
+  return extractComments(source, syntax.syntax, titleSyntax(file, syntax.syntax), mode);
 };
 
 // 混在のときも付ける側にそろえるのは、2 文以上の文章がある場合の修正方向と同じにするため。
@@ -128,12 +128,13 @@ export const analyze = (
   file: string,
   source: string,
   changed: ReadonlySet<number> | null,
-): { violations: Violation[]; fixed: string } => {
+  mode: "style" | "proofread" = "style",
+): { violations: Violation[]; fixed: string; lines: CommentLine[] } => {
   if (isGenerated(file, source)) {
-    return { fixed: source, violations: [] };
+    return { fixed: source, lines: [], violations: [] };
   }
   const original = source.split("\n");
-  const extraction = extract(file, source);
+  const extraction = extract(file, source, mode);
   const ignored = (number: number) =>
     original[number - 1]?.includes(IGNORE) === true || original[number - 2]?.includes(IGNORE_NEXT) === true;
   const touched = (number: number) => changed === null || changed.has(number);
@@ -201,5 +202,5 @@ export const analyze = (
       fixed[number - 1] = text;
     }
   }
-  return { fixed: fixed.join("\n"), violations };
+  return { fixed: fixed.join("\n"), lines: extraction.lines.filter((line) => touched(line.number)), violations };
 };

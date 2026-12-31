@@ -30,6 +30,7 @@
     "./oxlint/react": "./dist/oxlint/react.js",
     "./typescript/base.json": "./configs/typescript/base.json",
     "./lefthook/ja-style.yml": "./configs/lefthook/ja-style.yml",
+    "./lefthook/proofread.yml": "./configs/lefthook/proofread.yml",
     "./storybook-review": "./dist/storybook-review/preset.js"
   },
   "scripts": {

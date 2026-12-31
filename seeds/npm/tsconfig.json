@@ -6,5 +6,5 @@
     "types": ["node"],
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src", "test", "oxlint.config.ts", "../plugins/bonsai/hooks/*.ts"]
+  "include": ["src", "test", "oxlint.config.ts"]
 }

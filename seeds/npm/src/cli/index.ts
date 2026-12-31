@@ -5,6 +5,10 @@ import { plan, read } from "../sync/plan.ts";
 
 const main = async () => {
   const [command, ...targets] = process.argv.slice(2);
+  if (command === "proofread") {
+    const { proofread } = await import("../proofread/cli.ts");
+    return proofread(targets);
+  }
   if (command === "storybook-review") {
     const { review } = await import("../storybook-review/cli.ts");
     return review(targets);
@@ -17,7 +21,7 @@ const main = async () => {
     return 0;
   }
   if ((command !== "check" && command !== "sync") || targets.length > 0) {
-    console.error("Usage: bonsai init [editorconfig mise pnpm rust] | check | sync | storybook-review");
+    console.error("Usage: bonsai init [editorconfig mise pnpm rust] | check | sync | proofread | storybook-review");
     return 2;
   }
   const source = read("bonsai.json");
