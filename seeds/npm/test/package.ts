@@ -21,7 +21,7 @@ try {
   for (const file of ["LICENSE", "README.md"]) {
     assert.equal(readFileSync(join(pack, file), "utf8"), readFileSync(resolve("../..", file), "utf8"));
   }
-  for (const file of ["proofread/prompt.md", "rules/code-comment-style.md", "rules/japanese-style.md"]) {
+  for (const file of ["proofread/prompt.md", "rules/code-comment-style.md", "rules/japanese-writing.md"]) {
     assert.equal(readFileSync(join(pack, "dist", file), "utf8"), readFileSync(join("src", file), "utf8"));
   }
   for (const name of ["smol-toml", "yaml", "oxfmt", "oxlint", "oxlint-tsgolint"]) {

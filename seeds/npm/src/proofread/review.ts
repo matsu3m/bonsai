@@ -63,7 +63,7 @@ export const collectTargets = (file: string, source: string, changed: (line: num
   });
 };
 
-const instructions = ["prompt.md", "../rules/code-comment-style.md", "../rules/japanese-style.md"].map(
+const instructions = ["prompt.md", "../rules/code-comment-style.md", "../rules/japanese-writing.md"].map(
   (file) => new URL(file, import.meta.url),
 );
 

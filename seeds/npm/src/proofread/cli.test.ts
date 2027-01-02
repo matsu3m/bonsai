@@ -253,7 +253,7 @@ test("sends the same rules that the plugin gives to authors", () => {
   reply([keep]);
   expect(run().status).toBe(0);
   const request = readFileSync(log, "utf8");
-  for (const file of ["code-comment-style.md", "japanese-style.md"]) {
+  for (const file of ["code-comment-style.md", "japanese-writing.md"]) {
     expect(request).toContain(readFileSync(resolve("../plugins/bonsai/rules", file), "utf8"));
   }
 });
