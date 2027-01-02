@@ -44,7 +44,7 @@ export const excerpt = (source: string, targets: number[]): string => {
     .join("\n");
 };
 
-const instructions = new URL("../../configs/proofread/prompt.md", import.meta.url);
+const instructions = new URL("prompt.md", import.meta.url);
 
 export const prompt = (targets: Target[], excerpts: Excerpt[]) =>
   [
