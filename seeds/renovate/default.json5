@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "own-product と client-work に共通する設定",
+  "description": "すべてのプリセットに共通する設定",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "minimumReleaseAge": "10 days",
   "timezone": "Asia/Tokyo",
