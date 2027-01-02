@@ -4,6 +4,8 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "timezone": "Asia/Tokyo",
   "minimumReleaseAge": "10 days",
+  // 既定の上限では、更新する時間帯に作成できなかった PR が次回の更新まで持ち越されてしまうため、無制限とする。
+  "prHourlyLimit": 0,
   "automerge": true,
   "osvVulnerabilityAlerts": true,
   "lockFileMaintenance": {
