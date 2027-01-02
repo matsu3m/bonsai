@@ -113,6 +113,13 @@ KEEP|test("在庫が不足している場合は注文を拒否する", () => {
 STOP|test("ちゃんと動く", () => {
   STOP|throw new Error("なんかおかしい。");
 });`,
+  "src/page.tsx": `
+KEEP|// Copyright 2026 Example Inc.
+// SPDX-License-Identifier: MIT
+
+KEEP|/// <reference types="node" />
+export const Page = () =>
+  KEEP|<p>See https://example.com/a</p>;`,
   "src/sample.ts": `
 STOP|// ユーザー ID を取得する。
 const getUserId = (user: User) => user.id;
@@ -150,6 +157,8 @@ for (const id of ids) {
 STOP|// ここはちょっとハマりやすいので注意！
 const offset = index - 1;`,
   "tool/run.sh": `
+KEEP|# shellcheck disable=SC2086 -- 複数の引数に分割する必要があるため。
+run $ARGS
 STOP|# 一時ファイルを削除する。
 rm -f "$tmp"
 KEEP|# sudo は環境変数を引き継がないため、明示的に渡す。

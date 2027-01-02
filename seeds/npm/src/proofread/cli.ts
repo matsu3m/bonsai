@@ -1,5 +1,5 @@
 import type { Excerpt, Target } from "./review.ts";
-import { checkResults, collectTargets, excerpt, prompt } from "./review.ts";
+import { checkResults, collectTargets, excerpt, prompt, truncatedComment } from "./review.ts";
 import { stagedFiles, stagedLines, stagedSnapshot, stagedSource } from "../ja-style/diff.ts";
 import { isSupported } from "../ja-style/analyze.ts";
 import { parseArgs } from "node:util";
@@ -24,7 +24,7 @@ export const proofread = (args: string[]) => {
   const targets: Target[] = [];
   for (const file of stagedFiles().filter((path) => isSupported(path))) {
     const source = stagedSource(file);
-    const changed = stagedLines(file);
+    const changed = stagedLines(file, truncatedComment(file));
     const found = collectTargets(file, source, (line) => changed.has(line));
     if (found.length > 0) {
       excerpts.push({ file, text: excerpt(source, found.map(({ line }) => line)) });

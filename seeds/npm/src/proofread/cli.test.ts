@@ -222,7 +222,7 @@ test("skips comments that only the merged branch added", () => {
   git("add", "a.ts");
   reply([keep]);
   expect(run().status).toBe(0);
-  expect(sent(log)).toMatchObject([{ line: 2, text: "相手の理由。\n解消の理由。" }]);
+  expect(sent(log)).toMatchObject([{ line: 1, text: "相手の理由。\n解消の理由。" }]);
 });
 
 test("rejects a kept comment without a consequence of removing it", () => {
@@ -242,7 +242,7 @@ test("judges a partly changed comment as a whole", () => {
   git("add", "a.ts");
   reply([keep]);
   expect(run().status).toBe(0);
-  expect(sent(log)).toMatchObject([{ line: 2, text: "再送すると二重に請求されるため、\n再試行しない。" }]);
+  expect(sent(log)).toMatchObject([{ line: 1, text: "再送すると二重に請求されるため、\n再試行しない。" }]);
 });
 
 test("sends the same rules that the plugin gives to authors", () => {
@@ -256,4 +256,79 @@ test("sends the same rules that the plugin gives to authors", () => {
   for (const file of ["code-comment-style.md", "japanese-writing.md"]) {
     expect(request).toContain(readFileSync(resolve("../plugins/bonsai/rules", file), "utf8"));
   }
+});
+
+test("judges only the changed lines of a renamed file", () => {
+  const { git, log, reply, run, write } = fixture();
+  const body = "const a = 1;\n".repeat(20);
+  write("a.ts", `// 既存の理由。\n${body}`);
+  git("add", "a.ts");
+  git("commit", "-qm", "first");
+  git("mv", "a.ts", "b.ts");
+  reply([keep]);
+  expect(run().status).toBe(0);
+  expect(existsSync(log)).toBe(false);
+  write("b.ts", `// 既存の理由。\n${body}// 追加の理由。\n`);
+  git("add", "b.ts");
+  expect(run().status).toBe(0);
+  expect(sent(log)).toMatchObject([{ file: "b.ts", line: 22, text: "追加の理由。" }]);
+});
+
+test("judges the rest of a comment when some of its lines are removed", () => {
+  expect.hasAssertions();
+  const { git, log, reply, run, write } = fixture();
+  const lines = ["const a = 1;", "// 一行目。", "// 二行目。", "// 三行目。", "const b = 2;", ""];
+  write("a.ts", lines.join("\n"));
+  git("add", "a.ts");
+  git("commit", "-qm", "first");
+  reply([keep]);
+  for (const removed of [1, 2, 3]) {
+    rmSync(log, { force: true });
+    const rest = lines.filter((_, index) => index !== removed);
+    write("a.ts", rest.join("\n"));
+    git("add", "a.ts");
+    expect(run().status).toBe(0);
+    expect(sent(log)).toMatchObject([{ text: `${rest[1]}\n${rest[2]}`.replaceAll("// ", "") }]);
+  }
+});
+
+test("ignores a comment when only the code next to it is removed", () => {
+  const { git, log, reply, run, write } = fixture();
+  write("a.ts", "const a = 1;\n// 既存の理由。\nconst b = 2;\nconst c = 3;\n");
+  git("add", "a.ts");
+  git("commit", "-qm", "first");
+  write("a.ts", "// 既存の理由。\nconst c = 3;\n");
+  git("add", "a.ts");
+  reply([keep]);
+  expect(run().status).toBe(0);
+  expect(existsSync(log)).toBe(false);
+});
+
+test("shows the location of an invalid finding", () => {
+  const { git, reply, run, write } = fixture();
+  write("a.ts", "const a = 1;\n// 代入する。\n");
+  git("add", "a.ts");
+  reply([{ id: 0, quote: "別の文章", reason: "理由", risk: "", suggestion: "代入", verdict: "rewrite" }]);
+  const result = run();
+  expect(result.status).toBe(2);
+  expect(result.stderr).toContain("a.ts:2");
+});
+
+test("ignores lines merged into a renamed file", () => {
+  const { git, log, reply, run, write } = fixture();
+  const body = "const a = 1;\n".repeat(20);
+  write("a.ts", body);
+  git("add", "a.ts");
+  git("commit", "-qm", "first");
+  git("checkout", "-qb", "other");
+  write("a.ts", `${body}// 取り込む理由。\n`);
+  git("commit", "-qam", "other");
+  git("checkout", "-q", "-");
+  git("mv", "a.ts", "b.ts");
+  git("commit", "-qm", "rename");
+  git("merge", "-q", "--no-commit", "--no-ff", "other");
+  reply([keep]);
+  expect(git("show", ":b.ts")).toContain("取り込む理由");
+  expect(run().status).toBe(0);
+  expect(existsSync(log)).toBe(false);
 });

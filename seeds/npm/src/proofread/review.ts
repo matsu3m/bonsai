@@ -1,3 +1,4 @@
+import type { Hunk } from "../ja-style/diff.ts";
 import { JAPANESE } from "../ja-style/rules.ts";
 import type { LineKind } from "../ja-style/extract.ts";
 import { extract } from "../ja-style/analyze.ts";
@@ -58,10 +59,27 @@ export const collectTargets = (file: string, source: string, changed: (line: num
   return [...blocks.values()].flatMap(({ kind, lines }) => {
     const text = lines.map((line) => line.text).join("\n").trim();
     const relevant = kind === "comment" ? text !== "" : JAPANESE.test(text);
-    const line = lines.find(({ number }) => changed(number))?.number;
-    return relevant && line !== undefined ? [{ file, kind, line, text }] : [];
+    const line = lines[0]?.number;
+    return relevant && line !== undefined && lines.some(({ number }) => changed(number)) ? [{ file, kind, line, text }] : [];
   });
 };
+
+export const truncatedComment =
+  (file: string) =>
+  ({ newCount, newStart, oldCount, oldStart }: Hunk, before: string): number[] => {
+    if (oldCount === 0) {
+      return [];
+    }
+    const blocks = new Map(
+      extract(file, before, "proofread").lines.flatMap(({ block, kind, number }) => (kind === "comment" ? [[number, block]] : [])),
+    );
+    const connected = (line: number) => blocks.has(line) && blocks.get(line) === blocks.get(line + 1);
+    const previous = newCount === 0 ? newStart : newStart - 1;
+    return [
+      ...(connected(oldStart - 1) ? [previous] : []),
+      ...(connected(oldStart + oldCount - 1) ? [previous + newCount + 1] : []),
+    ];
+  };
 
 const instructions = ["prompt.md", "../rules/code-comment-style.md", "../rules/japanese-writing.md"].map(
   (file) => new URL(file, import.meta.url),
@@ -96,11 +114,11 @@ export const checkResults = (response: unknown, targets: Target[]) => {
     const risk = field(entry, "risk");
     const suggestion = field(entry, "suggestion");
     if (field(entry, "id") !== id || typeof verdict !== "string" || !verdicts.includes(verdict)) {
-      throw new Error(`Invalid proofreading result for id ${id}`);
+      throw new Error(`Invalid proofreading result for ${target.file}:${target.line}`);
     }
     if (verdict === "keep") {
       if (quote !== "" || reason !== "" || suggestion !== "" || (target.kind === "comment" && !message(risk))) {
-        throw new Error(`Contradictory proofreading result for id ${id}`);
+        throw new Error(`Contradictory proofreading result for ${target.file}:${target.line}`);
       }
     } else {
       if (
@@ -109,7 +127,7 @@ export const checkResults = (response: unknown, targets: Target[]) => {
         !message(reason) ||
         (verdict === "delete" ? suggestion !== "" : !message(suggestion))
       ) {
-        throw new Error(`Invalid proofreading finding for id ${id}`);
+        throw new Error(`Invalid proofreading finding for ${target.file}:${target.line}`);
       }
       const change = message(suggestion) ? `${quote} → ${suggestion}` : quote;
       findings.push(`${target.file}:${target.line} [${verdict}] ${reason} (${change})`);
