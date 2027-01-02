@@ -1,36 +1,94 @@
-import { CHUNK_LIMIT, buildChunks, collectFiles, hasCandidates, renderChunk } from "./chunks.ts";
-import { checkCoverage, isAnswerLine, parseAnswer } from "./answers.ts";
-import { runAgent, runLimited } from "./runner.ts";
-import type { Chunk } from "./chunks.ts";
-import { PROFILES } from "./profiles.ts";
-import type { Reviewer } from "./runner.ts";
-import { loadNgWords } from "./ng-words.ts";
+import type { LineKind } from "../ja-style/extract.ts";
 import { readFileSync } from "node:fs";
 
-const MAX_ATTEMPTS = 2;
+export type Target = { file: string; kind: LineKind; line: number; text: string };
+export type Excerpt = { file: string; text: string };
 
-export const reviewStaged = async (root: string, reviewer: Reviewer): Promise<string[]> => {
-  const files = collectFiles(root);
-  const byPath = new Map(files.map((file) => [file.path, file]));
-  const ngWords = loadNgWords();
-  const judge = async (chunk: Chunk, attempt = 1): Promise<string[]> => {
-    const template = readFileSync(new URL(PROFILES[chunk.kind].template, import.meta.url), "utf8");
-    const prompt = template.replace("{{ngWords}}", () => ngWords).replace("{{chunk}}", () => renderChunk(chunk, byPath));
-    const output = await runAgent(reviewer, prompt);
-    const answer = output.split("\n").filter((line) => isAnswerLine(line)).join("\n");
-    const { entries, errors } = parseAnswer(answer, chunk.kind);
-    const problems = [...errors, ...checkCoverage(chunk.parts, entries)];
-    if (problems.length > 0) {
-      if (attempt < MAX_ATTEMPTS) {
-        return judge(chunk, attempt + 1);
-      }
-      throw new Error(`Incomplete proofreading results\n${problems.join("\n")}`);
+const verdicts = ["keep", "rewrite", "delete"];
+const properties = {
+  id: { type: "integer" },
+  quote: { type: "string" },
+  reason: { type: "string" },
+  suggestion: { type: "string" },
+  verdict: { enum: verdicts, type: "string" },
+};
+export const schema = JSON.stringify({
+  additionalProperties: false,
+  properties: {
+    results: {
+      items: {
+        additionalProperties: false,
+        properties,
+        required: Object.keys(properties),
+        type: "object",
+      },
+      type: "array",
+    },
+  },
+  required: ["results"],
+  type: "object",
+});
+
+const CONTEXT = 50;
+
+export const excerpt = (source: string, targets: number[]): string => {
+  const lines = source.split("\n");
+  const visible = lines.flatMap((text, index) =>
+    targets.some((target) => Math.abs(target - index - 1) <= CONTEXT) ? [{ number: index + 1, text }] : [],
+  );
+  return visible
+    .map(({ number, text }, index) => {
+      const gap = index > 0 && visible[index - 1]?.number !== number - 1 ? "...\n" : "";
+      return `${gap}${number} | ${text}`;
+    })
+    .join("\n");
+};
+
+const instructions = new URL("prompt.md", import.meta.url);
+
+export const prompt = (targets: Target[], excerpts: Excerpt[]) =>
+  [
+    readFileSync(instructions, "utf8"),
+    JSON.stringify({ excerpts, targets: targets.map((target, id) => ({ id, ...target })) }),
+  ].join("\n");
+
+export const field = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+
+const message = (value: unknown): value is string =>
+  typeof value === "string" && value.trim() !== "";
+
+export const checkResults = (response: unknown, targets: Target[]) => {
+  const results: unknown = field(response, "results");
+  if (!Array.isArray(results) || results.length !== targets.length) {
+    throw new Error("Incomplete proofreading results");
+  }
+  const findings: string[] = [];
+  for (const [id, target] of targets.entries()) {
+    const entry: unknown = results[id];
+    const verdict = field(entry, "verdict");
+    const quote = field(entry, "quote");
+    const reason = field(entry, "reason");
+    const suggestion = field(entry, "suggestion");
+    if (field(entry, "id") !== id || typeof verdict !== "string" || !verdicts.includes(verdict)) {
+      throw new Error(`Invalid proofreading result for id ${id}`);
     }
-    return entries
-      .filter(({ verdict }) => verdict === "delete" || verdict === "rewrite")
-      .map(({ end, path, reason, start, verdict }) => `${path}:${start}-${end} ${verdict} ${reason}`);
-  };
-  const chunks = buildChunks(files, CHUNK_LIMIT).filter((chunk) => hasCandidates(chunk, byPath));
-  const findings = await runLimited(chunks, (chunk) => judge(chunk));
-  return findings.flat();
+    if (verdict === "keep") {
+      if (quote !== "" || reason !== "" || suggestion !== "") {
+        throw new Error(`Contradictory proofreading result for id ${id}`);
+      }
+    } else {
+      if (
+        !message(quote) ||
+        !target.text.includes(quote) ||
+        !message(reason) ||
+        (verdict === "delete" ? suggestion !== "" : !message(suggestion))
+      ) {
+        throw new Error(`Invalid proofreading finding for id ${id}`);
+      }
+      const change = message(suggestion) ? `${quote} → ${suggestion}` : quote;
+      findings.push(`${target.file}:${target.line} [${verdict}] ${reason} (${change})`);
+    }
+  }
+  return findings;
 };

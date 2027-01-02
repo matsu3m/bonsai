@@ -1,11 +1,14 @@
-import { gitText } from "./git.ts";
+import type { Excerpt, Target } from "./review.ts";
+import { checkResults, excerpt, prompt } from "./review.ts";
+import { extract, isSupported } from "../ja-style/analyze.ts";
+import { stagedFiles, stagedLines, stagedSnapshot, stagedSource } from "../ja-style/diff.ts";
+import { JAPANESE } from "../ja-style/rules.ts";
 import { parseArgs } from "node:util";
-import { reviewStaged } from "./review.ts";
-import { stagedSnapshot } from "../ja-style/diff.ts";
+import { runReviewer } from "./runner.ts";
 
 const usage = "Usage: bonsai proofread --staged [--reviewer claude|codex]";
 
-export const proofread = async (args: string[]) => {
+export const proofread = (args: string[]) => {
   const { values } = parseArgs({
     args,
     options: {
@@ -18,7 +21,20 @@ export const proofread = async (args: string[]) => {
     throw new Error(usage);
   }
   const snapshot = stagedSnapshot();
-  const findings = await reviewStaged(gitText(process.cwd(), "rev-parse", "--show-toplevel"), reviewer);
+  const excerpts: Excerpt[] = [];
+  const targets: Target[] = [];
+  for (const file of stagedFiles().filter((path) => isSupported(path))) {
+    const source = stagedSource(file);
+    const changed = stagedLines(file);
+    const found = extract(file, source, "proofread")
+      .lines.filter(({ kind, number, text }) => changed.has(number) && (kind === "comment" ? text.trim() !== "" : JAPANESE.test(text)))
+      .map(({ kind, number, text }) => ({ file, kind, line: number, text: text.trim() }));
+    if (found.length > 0) {
+      excerpts.push({ file, text: excerpt(source, found.map(({ line }) => line)) });
+      targets.push(...found);
+    }
+  }
+  const findings = targets.length > 0 ? checkResults(runReviewer(reviewer, prompt(targets, excerpts)), targets) : [];
   for (const finding of findings) {
     console.error(finding);
   }

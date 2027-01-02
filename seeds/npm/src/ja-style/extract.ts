@@ -11,7 +11,9 @@ export type PeriodTarget = {
   group?: string;
 };
 
-export type Extraction = { lines: CommentLine[]; periods: PeriodTarget[] };
+export type LineKind = "comment" | "prose" | "string";
+export type ExtractedLine = CommentLine & { kind: LineKind };
+export type Extraction = { lines: ExtractedLine[]; periods: PeriodTarget[] };
 
 const FENCE = /^\s*(?<marker>`{3,}|~{3,})/u;
 const FENCE_CLOSE_REST = /^[`~]+\s*$/u;
@@ -51,7 +53,7 @@ const tableCells = (text: string): { start: number; end: number }[] => {
 
 export const extractMarkdown = (source: string): Extraction => {
   const raw = source.split("\n");
-  const lines: CommentLine[] = [];
+  const lines: ExtractedLine[] = [];
   const periods: PeriodTarget[] = [];
   let fence: string | undefined;
   let block: { kind: "list" | "quote" | "paragraph"; numbers: number[]; group?: string } | undefined;
@@ -120,7 +122,7 @@ export const extractMarkdown = (source: string): Extraction => {
       flush();
       table = undefined;
     } else {
-      lines.push({ number, offset: 0, text });
+      lines.push({ kind: "prose", number, offset: 0, text });
 
       if (!TABLE_ROW.test(text)) {
         table = undefined;
@@ -172,30 +174,40 @@ export const extractMarkdown = (source: string): Extraction => {
 
 const JS_TITLE =
   /\b(?:describe|it|(?<!\.\s*)test|suite|context)(?:\.(?:only|skip|todo|concurrent|sequential|fails|step|each(?:\([^()\n]*\))?))*\s*\(\s*(?<quote>["'`])(?<title>(?:\\.|(?!\k<quote>)[^\\\n])*)\k<quote>/dgu;
+const JS_ERROR =
+  /\b(?:new\s+)?(?:[A-Z]\w*)?Error\s*\(\s*(?<quote>["'`])(?<title>(?:\\.|(?!\k<quote>)[^\\\n])*)\k<quote>/dgu;
 const GO_RUN = /\bt\.Run\(\s*"(?<title>(?:\\.|[^"\\\n])*)"/dgu;
 const GO_CASE = /^[ \t]*(?:name|desc|description|title)\s*:\s*"(?<title>(?:\\.|[^"\\\n])*)"/dgmu;
 
 export type TitleSyntax = "js" | "go" | "go-test";
 
-const extractTitles = (source: string, syntax: TitleSyntax, stringStarts: ReadonlySet<number>): CommentLine[] => {
+const extractStrings = (
+  source: string,
+  syntax: TitleSyntax,
+  stringStarts: ReadonlySet<number>,
+  mode: "style" | "proofread",
+): ExtractedLine[] => {
   const lineStarts = [0];
   for (let k = 0; k < source.length; k += 1) {
     if (source[k] === "\n") {
       lineStarts.push(k + 1);
     }
   }
-  const lines: CommentLine[] = [];
+  const lines: ExtractedLine[] = [];
   const collect = (pattern: RegExp) => {
     for (const match of source.matchAll(pattern)) {
       const start = match.indices?.groups?.title?.[0];
       if (start !== undefined && stringStarts.has(start)) {
         const number = lineStarts.findLastIndex((lineStart) => lineStart <= start) + 1;
-        lines.push({ number, offset: start - (lineStarts[number - 1] ?? 0), text: match.groups?.title ?? "" });
+        lines.push({ kind: "string", number, offset: start - (lineStarts[number - 1] ?? 0), text: match.groups?.title ?? "" });
       }
     }
   };
   if (syntax === "js") {
     collect(JS_TITLE);
+    if (mode === "proofread") {
+      collect(JS_ERROR);
+    }
   } else {
     collect(GO_RUN);
     if (syntax === "go-test") {
@@ -205,13 +217,18 @@ const extractTitles = (source: string, syntax: TitleSyntax, stringStarts: Readon
   return lines;
 };
 
-export const extractComments = (source: string, syntax: CommentSyntax, titles?: TitleSyntax): Extraction => {
-  const lines: CommentLine[] = [];
+export const extractComments = (
+  source: string,
+  syntax: CommentSyntax,
+  titles?: TitleSyntax,
+  mode: "style" | "proofread" = "style",
+): Extraction => {
+  const lines: ExtractedLine[] = [];
   const periods: PeriodTarget[] = [];
   // 文字列に含まれるコード例を除外するため、コメントの走査時に記録した文字列の開始位置と照合する。
   const stringStarts = titles === undefined ? undefined : new Set<number>();
   for (const block of scanComments(source, syntax, stringStarts)) {
-    lines.push(...block);
+    lines.push(...block.map((line) => ({ ...line, kind: "comment" as const })));
     const last = block.at(-1);
     if (last !== undefined) {
       periods.push({
@@ -222,7 +239,7 @@ export const extractComments = (source: string, syntax: CommentSyntax, titles?: 
     }
   }
   if (titles !== undefined && stringStarts !== undefined) {
-    lines.push(...extractTitles(source, titles, stringStarts));
+    lines.push(...extractStrings(source, titles, stringStarts, mode));
   }
   return { lines, periods };
 };

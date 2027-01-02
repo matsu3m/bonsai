@@ -2,7 +2,11 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { delimiter, join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { expect, onTestFinished, test } from "vitest";
+import { field } from "./review.ts";
 import { tmpdir } from "node:os";
+
+const keep = { id: 0, quote: "", reason: "", suggestion: "", verdict: "keep" };
+const typo = { id: 0, quote: "をを", reason: "duplicate", suggestion: "を", verdict: "rewrite" };
 
 const fixture = () => {
   const cwd = mkdtempSync(join(tmpdir(), "proofread-test-"));
@@ -19,14 +23,16 @@ const fixture = () => {
       bin,
       `#!/usr/bin/env node
 const fs = require("node:fs");
-const request = fs.readFileSync(0, "utf8");
-fs.appendFileSync(${JSON.stringify(log)}, request);
+fs.appendFileSync(${JSON.stringify(log)}, fs.readFileSync(0, "utf8"));
 ${body}
 `,
     );
     chmodSync(join(cwd, bin), 0o755);
   };
-  const reply = (...answers: string[]) => reviewer("claude", `console.log(${JSON.stringify(answers.join("\n"))})`);
+  const reply = (results: unknown[]) => {
+    const output = JSON.stringify({ is_error: false, structured_output: { results } });
+    reviewer("claude", `console.log(${JSON.stringify(output)})`);
+  };
   const run = (args: string[] = ["--staged"]) =>
     spawnSync(process.execPath, [resolve("src/cli/index.ts"), "proofread", ...args], {
       cwd,
@@ -37,49 +43,42 @@ ${body}
   return { cwd, git, log, reply, reviewer, run, write };
 };
 
-const sent = (log: string) => readFileSync(log, "utf8").split("\n## 入力\n\n").slice(1).join("\n");
-
 test("checks the index once without sending distant code or unstaged text", () => {
   const { git, log, reply, run, write } = fixture();
-  write("a.ts", `// 保存する感じ。\nconst near = "context";\n${"\n".repeat(60)}const hidden = "secret";\n`);
-  git("add", "a.ts");
+  write("a.ts", `// 変更をを保存する。\nconst near = "文脈";\n${"\n".repeat(60)}const hidden = "秘密";\n`);
+  write("b.md", "保存する。\n\n~~~\n除外\n~~~\n");
+  git("add", "a.ts", "b.md");
   write("a.ts", "// 未ステージ\n");
   const before = git("diff", "--cached");
-  reply("前置き", "```", "a.ts:1-1 | comment | rewrite | 口語的な表現である", "```");
+  reply([typo, { ...keep, id: 1 }]);
   const result = run();
   expect(result.status).toBe(1);
-  expect(result.stderr).toBe("a.ts:1-1 rewrite 口語的な表現である\n");
+  expect(result.stderr).toContain("a.ts:1 [rewrite]");
   expect(git("diff", "--cached")).toBe(before);
   expect(git("diff")).toContain("未ステージ");
-  expect(sent(log)).toContain(">     1 | // 保存する感じ。");
-  expect(sent(log)).toContain("      2 | const near");
-  expect(sent(log)).not.toMatch(/secret|未ステージ/u);
+  const request = readFileSync(log, "utf8");
+  expect(request).toContain("変更をを保存する。");
+  expect(request).toContain("文脈");
+  expect(request).not.toMatch(/秘密|未ステージ/u);
+  expect(request.match(/"id":0/gu)).toHaveLength(1);
 });
 
-test("judges comments and Markdown with separate instructions", () => {
-  const { git, log, reviewer, run, write } = fixture();
-  write("a.ts", "// 理由。\n");
-  write("b.md", "本文。\n");
-  git("add", "a.ts", "b.md");
-  reviewer(
-    "claude",
-    'console.log(request.startsWith("Markdown") ? "b.md:1-1 | text | keep" : "a.ts:1-1 | comment | keep")',
-  );
-  expect(run().status).toBe(0);
-  const requests = readFileSync(log, "utf8");
-  expect(requests).toContain("コードの変更に含まれるコメントに対して");
-  expect(requests).toContain("Markdown の変更に含まれる本文に対して");
-  expect(requests).toContain("| 限る | 限定する |");
-  expect(requests).not.toMatch(/\{\{/u);
-});
-
-test("skips the reviewer when no line can contain a comment", () => {
+test("skips the reviewer when neither comments nor Japanese prose changed", () => {
   const { git, log, reply, run, write } = fixture();
-  reply();
-  write("a.ts", "const a = 1;\n");
+  reply([]);
+  write("a.ts", 'const a = "変数";\n');
   git("add", "a.ts");
   expect(run().status).toBe(0);
   expect(existsSync(log)).toBe(false);
+});
+
+test("leaves spacing checks to ja-style when invoked directly", () => {
+  const { git, log, reply, run, write } = fixture();
+  reply([keep]);
+  write("a.ts", "// 日本語API\n");
+  git("add", "a.ts");
+  expect(run().status).toBe(0);
+  expect(readFileSync(log, "utf8")).toContain("日本語API");
 });
 
 test("runs proofread only after ja-style passes even with parallel pre-commit jobs", () => {
@@ -88,7 +87,7 @@ test("runs proofread only after ja-style passes even with parallel pre-commit jo
   write("lefthook.yml", `extends: [${JSON.stringify(resolve("configs/lefthook/base.yml"))}]\npre-commit:\n  parallel: true\n`);
   write("bonsai", `#!/bin/sh\nexec node "${resolve("src/cli/index.ts")}" "$@"\n`);
   chmodSync(join(cwd, "bonsai"), 0o755);
-  reply("a.md:1-1 | text | keep");
+  reply([keep]);
   const check = (text: string) => {
     write("a.md", text);
     git("add", "a.md");
@@ -107,38 +106,44 @@ test("runs proofread only after ja-style passes even with parallel pre-commit jo
   expect(readFileSync(log, "utf8")).toContain("日本語 API");
 });
 
-test("accepts answers from Codex", () => {
+test("checks test titles and error messages with Codex", () => {
   const { git, log, reviewer, run, write } = fixture();
-  write("a.ts", "// 1 を代入する。\n");
+  write("a.ts", 'test("検査する", () => { throw new Error("保存をを中止した。"); });\n');
   git("add", "a.ts");
-  reviewer("codex", 'console.log("a.ts:1-1 | comment | delete | コードの説明である")');
-  const result = run(["--staged", "--reviewer", "codex"]);
-  expect(result.status).toBe(1);
-  expect(result.stderr).toBe("a.ts:1-1 delete コードの説明である\n");
-  expect(sent(log)).toContain("1 を代入する。");
+  reviewer(
+    "codex",
+    `console.log(JSON.stringify({results: ${JSON.stringify([keep, { ...typo, id: 1 }])}}))`,
+  );
+  expect(run(["--staged", "--reviewer", "codex"]).status).toBe(1);
+  expect(readFileSync(log, "utf8")).toContain("検査する");
 });
 
-test("retries an incomplete answer once and then fails", () => {
+test("rejects missing, duplicated and ungrounded results", () => {
   expect.hasAssertions();
-  const { git, log, reply, run, write } = fixture();
-  write("a.ts", "// 理由。\n// 補足。\n");
-  git("add", "a.ts");
-  for (const answer of ["a.ts:1-1 | comment | keep", "a.ts:1-2 | comment | delete", "a.ts:1-2 | text | keep"]) {
-    rmSync(log, { force: true });
-    reply(answer);
-    const result = run();
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain("Incomplete proofreading results");
-    expect(readFileSync(log, "utf8").match(/^## 入力$/gmu)).toHaveLength(2);
+  const { git, reply, run, write } = fixture();
+  write("a.md", "変更する。\n保存する。");
+  git("add", "a.md");
+  const second = { ...keep, id: 1 };
+  for (const results of [
+    [keep],
+    [keep, keep],
+    [typo, second],
+    [{ ...keep, verdict: "other" }, second],
+  ]) {
+    reply(results);
+    expect(run().status).toBe(2);
   }
 });
 
-test("fails closed when the reviewer fails", () => {
+test("fails closed when the reviewer fails or returns invalid JSON", () => {
+  expect.hasAssertions();
   const { git, reviewer, run, write } = fixture();
   write("a.md", "保存する。");
   git("add", "a.md");
-  reviewer("claude", "process.exit(1)");
-  expect(run().status).toBe(2);
+  for (const body of ["process.exit(1)", "console.log('invalid')", "console.log('{}')"]) {
+    reviewer("claude", body);
+    expect(run().status).toBe(2);
+  }
 });
 
 test("rejects a result for an obsolete index", () => {
@@ -150,11 +155,40 @@ test("rejects a result for an obsolete index", () => {
     "claude",
     `
 require("node:child_process").execFileSync("git", ["add", "a.md"], { cwd: ${JSON.stringify(git("rev-parse", "--show-toplevel").trim())} });
-console.log("a.md:1-1 | text | keep");`,
+console.log(JSON.stringify({is_error: false, structured_output: {results: [${JSON.stringify(keep)}]}}));`,
   );
   const result = run();
   expect(result.status).toBe(2);
   expect(result.stderr).toContain("index changed");
+});
+
+const sent = (log: string): unknown => {
+  const request = readFileSync(log, "utf8");
+  const json = request.slice(request.lastIndexOf("\n{") + 1);
+  return field(JSON.parse(json), "targets");
+};
+
+test("blocks comments that should be deleted or rewritten", () => {
+  const { git, log, reply, run, write } = fixture();
+  write("a.ts", "// 1 を代入する。\n// eslint-disable-next-line\nconst a = 1;\n");
+  git("add", "a.ts");
+  reply([
+    { id: 0, quote: "1 を代入する。", reason: "コードの説明", suggestion: "", verdict: "delete" },
+    { id: 1, quote: "eslint-disable-next-line", reason: "理由がない", suggestion: "理由を書く", verdict: "rewrite" },
+  ]);
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("a.ts:1 [delete] コードの説明 (1 を代入する。)");
+  expect(result.stderr).toContain("a.ts:2 [rewrite]");
+  expect(sent(log)).toHaveLength(2);
+});
+
+test("rejects a deletion without a reason", () => {
+  const { git, reply, run, write } = fixture();
+  write("a.ts", "// 代入する。\n");
+  git("add", "a.ts");
+  reply([{ id: 0, quote: "代入する。", reason: "", suggestion: "", verdict: "delete" }]);
+  expect(run().status).toBe(2);
 });
 
 test("sends unchanged lines only as context", () => {
@@ -164,10 +198,10 @@ test("sends unchanged lines only as context", () => {
   git("commit", "-qm", "first");
   write("a.ts", "// 既存の理由。\nconst a = 1;\n// 追加の理由。\n");
   git("add", "a.ts");
-  reply("a.ts:3-3 | comment | keep");
+  reply([keep]);
   expect(run().status).toBe(0);
-  expect(sent(log)).toContain("      1 | // 既存の理由。");
-  expect(sent(log)).toContain(">     3 | // 追加の理由。");
+  expect(sent(log)).toMatchObject([{ line: 3, text: "追加の理由。" }]);
+  expect(readFileSync(log, "utf8")).toContain("1 | // 既存の理由。");
 });
 
 test("skips comments that only the merged branch added", () => {
@@ -181,13 +215,12 @@ test("skips comments that only the merged branch added", () => {
   git("switch", "-q", "-");
   git("commit", "-q", "--allow-empty", "-m", "ours");
   git("merge", "-q", "--no-commit", "--no-ff", "other");
-  reply();
+  reply([]);
   expect(run().status).toBe(0);
   expect(existsSync(log)).toBe(false);
   write("a.ts", "// 相手の理由。\n// 解消の理由。\nconst a = 1;\n");
   git("add", "a.ts");
-  reply("a.ts:2-2 | comment | keep");
+  reply([keep]);
   expect(run().status).toBe(0);
-  expect(sent(log)).toContain("      1 | // 相手の理由。");
-  expect(sent(log)).toContain(">     2 | // 解消の理由。");
+  expect(sent(log)).toMatchObject([{ line: 2, text: "解消の理由。" }]);
 });
