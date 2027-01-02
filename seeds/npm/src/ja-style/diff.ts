@@ -4,24 +4,21 @@ import { execFileSync } from "node:child_process";
 const git = (args: string[]): string =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
 
-export type Hunk = { oldStart: number; oldCount: number; newStart: number; newCount: number };
-
-const parseHunks = (diff: string): Hunk[] =>
-  [...diff.matchAll(/^@@ -(?<oldStart>\d+)(?:,(?<oldCount>\d+))? \+(?<newStart>\d+)(?:,(?<newCount>\d+))? @@/gmu)].map(({ groups }) => ({
-    newCount: Number(groups?.newCount ?? 1),
-    newStart: Number(groups?.newStart),
-    oldCount: Number(groups?.oldCount ?? 1),
-    oldStart: Number(groups?.oldStart),
-  }));
-
-const addedLines = ({ newCount, newStart }: Hunk): number[] => Array.from({ length: newCount }, (_, index) => newStart + index);
+const parseChangedLines = (diff: string, besideDeleted = false): Set<number> =>
+  new Set(
+    [...diff.matchAll(/^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,(?<count>\d+))? @@/gmu)].flatMap(({ groups }) => {
+      const start = Number(groups?.start);
+      const count = Number(groups?.count ?? 1);
+      return besideDeleted && count === 0 ? [start, start + 1] : Array.from({ length: count }, (_, index) => start + index);
+    }),
+  );
 
 // 差分を取れないファイル (未追跡など) は、全行を対象にするため null を返す。
 export const changedLines = (file: string, base: string): Set<number> | null => {
   try {
     const diff = git(["diff", "--no-color", "-U0", base, "--", file]);
     if (diff !== "") {
-      return new Set(parseHunks(diff).flatMap((hunk) => addedLines(hunk)));
+      return parseChangedLines(diff);
     }
     git(["ls-files", "--error-unmatch", "--", file]);
     return new Set();
@@ -58,14 +55,12 @@ const head = (): string => {
 };
 
 // merge で取り込むブランチ側の変更を検査しないよう、どの親にもない行だけを対象とする。
-export const stagedLines = (file: string, related: (hunk: Hunk, before: string) => number[] = () => []): Set<number> => {
-  const [first = new Set<number>(), ...rest] = [head(), ...mergeHeads()].map((parent) => {
-    const before = renamedFrom(parent, file);
-    const hunks = parseHunks(
-      git(["--literal-pathspecs", "diff", "--cached", "-M", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", parent, "--", before, file]),
-    );
-    const source = hunks.some(({ oldCount }) => oldCount > 0) ? git(["show", `${parent}:${before}`]) : "";
-    return new Set(hunks.flatMap((hunk) => [...addedLines(hunk), ...related(hunk, source)]));
-  });
+export const stagedLines = (file: string, besideDeleted = false): Set<number> => {
+  const [first = new Set<number>(), ...rest] = [head(), ...mergeHeads()].map((parent) =>
+    parseChangedLines(
+      git(["--literal-pathspecs", "diff", "--cached", "-M", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", parent, "--", renamedFrom(parent, file), file]),
+      besideDeleted,
+    ),
+  );
   return new Set([...first].filter((line) => rest.every((lines) => lines.has(line))));
 };

@@ -1,4 +1,3 @@
-import type { Hunk } from "../ja-style/diff.ts";
 import { JAPANESE } from "../ja-style/rules.ts";
 import type { LineKind } from "../ja-style/extract.ts";
 import { avoidedWords } from "./words.ts";
@@ -64,23 +63,6 @@ export const collectTargets = (file: string, source: string, changed: (line: num
     return relevant && line !== undefined && lines.some(({ number }) => changed(number)) ? [{ file, kind, line, text }] : [];
   });
 };
-
-export const truncatedComment =
-  (file: string) =>
-  ({ newCount, newStart, oldCount, oldStart }: Hunk, before: string): number[] => {
-    if (oldCount === 0) {
-      return [];
-    }
-    const blocks = new Map(
-      extract(file, before, "proofread").lines.flatMap(({ block, kind, number }) => (kind === "comment" ? [[number, block]] : [])),
-    );
-    const connected = (line: number) => blocks.has(line) && blocks.get(line) === blocks.get(line + 1);
-    const previous = newCount === 0 ? newStart : newStart - 1;
-    return [
-      ...(connected(oldStart - 1) ? [previous] : []),
-      ...(connected(oldStart + oldCount - 1) ? [previous + newCount + 1] : []),
-    ];
-  };
 
 const instructions = ["prompt.md", "code-comment-style.md", "japanese-writing.md"].map(
   (file) => new URL(file, import.meta.url),

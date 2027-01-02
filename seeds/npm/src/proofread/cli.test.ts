@@ -17,6 +17,12 @@ const fixture = () => {
   git("config", "user.name", "test");
   git("config", "user.email", "test@example.com");
   git("config", "commit.gpgsign", "false");
+  const yomiyasu = (body: string) => {
+    const scripts = join(cwd, ".agents/skills/yomiyasu/scripts");
+    mkdirSync(scripts, { recursive: true });
+    writeFileSync(join(scripts, "yomiyasu_check.py"), `import sys\ntext = sys.stdin.buffer.read().decode()\n${body}\n`);
+  };
+  yomiyasu("");
   const log = join(cwd, "request");
   const reviewer = (bin: string, body: string) => {
     write(
@@ -40,7 +46,7 @@ ${body}
       env: { ...process.env, PATH: cwd + delimiter + process.env.PATH },
       timeout: 5000,
     });
-  return { cwd, git, log, reply, reviewer, run, write };
+  return { cwd, git, log, reply, reviewer, run, write, yomiyasu };
 };
 
 test("checks the index once without sending distant code or unstaged text", () => {
@@ -72,46 +78,44 @@ test("skips the reviewer when neither comments nor Japanese prose changed", () =
   expect(existsSync(log)).toBe(false);
 });
 
-test("leaves spacing checks to ja-style when invoked directly", () => {
-  const { git, log, reply, run, write } = fixture();
-  reply([keep]);
-  write("a.ts", "// 日本語API\n");
-  git("add", "a.ts");
-  expect(run().status).toBe(0);
-  expect(readFileSync(log, "utf8")).toContain("日本語API");
-});
-
-test("runs yomiyasu, ja-style and proofread in order even with parallel pre-commit jobs", () => {
-  const { cwd, git, log, reply, write } = fixture();
-  write("package.json", "{}");
-  write("lefthook.yml", `extends: [${JSON.stringify(resolve("configs/lefthook/base.yml"))}]\npre-commit:\n  parallel: true\n`);
-  write("bonsai", `#!/bin/sh\nexec node "${resolve("src/cli/index.ts")}" "$@"\n`);
-  chmodSync(join(cwd, "bonsai"), 0o755);
-  const scripts = join(cwd, ".claude/skills/yomiyasu/scripts");
-  mkdirSync(scripts, { recursive: true });
-  writeFileSync(join(scripts, "yomiyasu_check.py"), 'import sys\nsys.exit("API" not in sys.stdin.buffer.read().decode())\n');
+test("checks the yomiyasu record, the style and the contents in order", () => {
+  const { git, log, reply, run, write, yomiyasu } = fixture();
+  yomiyasu('sys.exit("校正済み" not in text)');
   reply([keep]);
   const check = (text: string) => {
     write("a.md", text);
     git("add", "a.md");
-    return spawnSync("lefthook", ["run", "pre-commit"], {
-      cwd,
-      encoding: "utf8",
-      env: { ...process.env, PATH: cwd + delimiter + process.env.PATH },
-    });
+    write("a.md", "ステージしていない変更");
+    return run();
   };
-  const invalid = check("日本語API");
-  expect(invalid.status).toBe(1);
-  expect(invalid.stdout + invalid.stderr).toContain("space-between");
-  expect(existsSync(log)).toBe(false);
-  const unrecorded = check("日本語DB");
+  const unrecorded = check("日本語API");
   expect(unrecorded.status).toBe(1);
-  expect(unrecorded.stdout + unrecorded.stderr).toContain("yomiyasu で校正した記録がない");
-  expect(unrecorded.stdout + unrecorded.stderr).not.toContain("space-between");
+  expect(unrecorded.stderr).toContain("a.md: yomiyasu で校正した記録がない");
+  expect(unrecorded.stderr).not.toContain("space-between");
+  const invalid = check("校正済みAPI");
+  expect(invalid.status).toBe(1);
+  expect(invalid.stderr).toContain("space-between");
   expect(existsSync(log)).toBe(false);
-  const valid = check("日本語 API");
-  expect(valid.status, valid.stdout + valid.stderr).toBe(0);
-  expect(readFileSync(log, "utf8")).toContain("日本語 API");
+  expect(check("校正済み").status).toBe(0);
+  expect(readFileSync(log, "utf8")).toContain("校正済み");
+});
+
+test("requires a yomiyasu record only for documents with Japanese changes", () => {
+  const { git, reply, run, write, yomiyasu } = fixture();
+  yomiyasu("sys.exit(1)");
+  write("a.ts", "// 変更の理由。\n");
+  write("b.md", "English only.\n");
+  git("add", "a.ts", "b.md");
+  reply([keep]);
+  expect(run().status).toBe(0);
+});
+
+test("fails when the yomiyasu record cannot be verified", () => {
+  const { git, run, write, yomiyasu } = fixture();
+  yomiyasu("sys.exit(2)");
+  write("a.md", "保存する。\n");
+  git("add", "a.md");
+  expect(run().status).toBe(2);
 });
 
 test("checks test titles and error messages with Codex", () => {
@@ -287,7 +291,7 @@ test("judges the rest of a comment when some of its lines are removed", () => {
   }
 });
 
-test("ignores a comment when only the code next to it is removed", () => {
+test("reviews a comment when the code next to it is removed", () => {
   const { git, log, reply, run, write } = fixture();
   write("a.ts", "const a = 1;\n// 既存の理由。\nconst b = 2;\nconst c = 3;\n");
   git("add", "a.ts");
@@ -296,7 +300,7 @@ test("ignores a comment when only the code next to it is removed", () => {
   git("add", "a.ts");
   reply([keep]);
   expect(run().status).toBe(0);
-  expect(existsSync(log)).toBe(false);
+  expect(readFileSync(log, "utf8")).toContain("既存の理由。");
 });
 
 test("shows the location of an invalid finding", () => {

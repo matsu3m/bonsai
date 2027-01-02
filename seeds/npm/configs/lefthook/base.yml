@@ -1,11 +1,4 @@
 pre-commit:
   jobs:
-    - group:
-        piped: true
-        jobs:
-          - name: yomiyasu
-            run: pnpm exec bonsai yomiyasu --staged
-          - name: ja-style
-            run: pnpm exec bonsai ja-style check --staged
-          - name: proofread
-            run: pnpm exec bonsai proofread --staged
+    - name: proofread
+      run: pnpm exec bonsai proofread --staged
