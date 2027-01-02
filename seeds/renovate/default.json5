@@ -2,10 +2,10 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "すべてのプリセットに共通する設定",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "minimumReleaseAge": "10 days",
   "timezone": "Asia/Tokyo",
-  "osvVulnerabilityAlerts": true,
+  "minimumReleaseAge": "10 days",
   "automerge": true,
+  "osvVulnerabilityAlerts": true,
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["* 6-10 1-7 * 4"]
