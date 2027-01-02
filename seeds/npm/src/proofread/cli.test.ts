@@ -5,8 +5,8 @@ import { expect, onTestFinished, test } from "vitest";
 import { field } from "./review.ts";
 import { tmpdir } from "node:os";
 
-const keep = { id: 0, quote: "", reason: "", risk: "不具合", suggestion: "", verdict: "keep" };
-const typo = { id: 0, quote: "をを", reason: "duplicate", risk: "", suggestion: "を", verdict: "rewrite" };
+const keep = { harmIfRemoved: "不具合", id: 0, quote: "", reason: "", suggestion: "", verdict: "keep" };
+const typo = { harmIfRemoved: "", id: 0, quote: "をを", reason: "duplicate", suggestion: "を", verdict: "rewrite" };
 
 const fixture = () => {
   const cwd = mkdtempSync(join(tmpdir(), "proofread-test-"));
@@ -173,8 +173,8 @@ test("blocks comments that should be deleted or rewritten", () => {
   write("a.ts", "// 1 を代入する。\nconst b = 1;\n// eslint-disable-next-line\nconst a = 1;\n");
   git("add", "a.ts");
   reply([
-    { id: 0, quote: "1 を代入する。", reason: "コードの説明", risk: "", suggestion: "", verdict: "delete" },
-    { id: 1, quote: "eslint-disable-next-line", reason: "理由がない", risk: "", suggestion: "理由を書く", verdict: "rewrite" },
+    { harmIfRemoved: "", id: 0, quote: "1 を代入する。", reason: "コードの説明", suggestion: "", verdict: "delete" },
+    { harmIfRemoved: "", id: 1, quote: "eslint-disable-next-line", reason: "理由がない", suggestion: "理由を書く", verdict: "rewrite" },
   ]);
   const result = run();
   expect(result.status).toBe(1);
@@ -187,7 +187,7 @@ test("rejects a deletion without a reason", () => {
   const { git, reply, run, write } = fixture();
   write("a.ts", "// 代入する。\n");
   git("add", "a.ts");
-  reply([{ id: 0, quote: "代入する。", reason: "", risk: "", suggestion: "", verdict: "delete" }]);
+  reply([{ harmIfRemoved: "", id: 0, quote: "代入する。", reason: "", suggestion: "", verdict: "delete" }]);
   expect(run().status).toBe(2);
 });
 
@@ -229,7 +229,7 @@ test("rejects a kept comment without a consequence of removing it", () => {
   const { git, reply, run, write } = fixture();
   write("a.ts", "// 代入する。\n");
   git("add", "a.ts");
-  reply([{ ...keep, risk: "" }]);
+  reply([{ ...keep, harmIfRemoved: "" }]);
   expect(run().status).toBe(2);
 });
 
@@ -308,7 +308,7 @@ test("shows the location of an invalid finding", () => {
   const { git, reply, run, write } = fixture();
   write("a.ts", "const a = 1;\n// 代入する。\n");
   git("add", "a.ts");
-  reply([{ id: 0, quote: "別の文章", reason: "理由", risk: "", suggestion: "代入", verdict: "rewrite" }]);
+  reply([{ harmIfRemoved: "", id: 0, quote: "別の文章", reason: "理由", suggestion: "代入", verdict: "rewrite" }]);
   const result = run();
   expect(result.status).toBe(2);
   expect(result.stderr).toContain("a.ts:2");

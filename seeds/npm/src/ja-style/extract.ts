@@ -11,7 +11,7 @@ export type PeriodTarget = {
   group?: string;
 };
 
-export type LineKind = "comment" | "prose" | "string";
+export type LineKind = "comment" | "prose";
 export type ExtractedLine = CommentLine & { block: number; kind: LineKind };
 export type Extraction = { lines: ExtractedLine[]; periods: PeriodTarget[] };
 
@@ -199,7 +199,7 @@ const extractStrings = (
       const start = match.indices?.groups?.title?.[0];
       if (start !== undefined && stringStarts.has(start)) {
         const number = lineStarts.findLastIndex((lineStart) => lineStart <= start) + 1;
-        lines.push({ block: number, kind: "string", number, offset: start - (lineStarts[number - 1] ?? 0), text: match.groups?.title ?? "" });
+        lines.push({ block: number, kind: "prose", number, offset: start - (lineStarts[number - 1] ?? 0), text: match.groups?.title ?? "" });
       }
     }
   };

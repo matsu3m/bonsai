@@ -9,10 +9,10 @@ export type Excerpt = { file: string; text: string };
 
 const verdicts = ["keep", "rewrite", "delete"];
 const properties = {
+  harmIfRemoved: { type: "string" },
   id: { type: "integer" },
   quote: { type: "string" },
   reason: { type: "string" },
-  risk: { type: "string" },
   suggestion: { type: "string" },
   verdict: { enum: verdicts, type: "string" },
 };
@@ -111,13 +111,13 @@ export const checkResults = (response: unknown, targets: Target[]) => {
     const verdict = field(entry, "verdict");
     const quote = field(entry, "quote");
     const reason = field(entry, "reason");
-    const risk = field(entry, "risk");
+    const harmIfRemoved = field(entry, "harmIfRemoved");
     const suggestion = field(entry, "suggestion");
     if (field(entry, "id") !== id || typeof verdict !== "string" || !verdicts.includes(verdict)) {
       throw new Error(`Invalid proofreading result for ${target.file}:${target.line}`);
     }
     if (verdict === "keep") {
-      if (quote !== "" || reason !== "" || suggestion !== "" || (target.kind === "comment" && !message(risk))) {
+      if (quote !== "" || reason !== "" || suggestion !== "" || (target.kind === "comment" && !message(harmIfRemoved))) {
         throw new Error(`Contradictory proofreading result for ${target.file}:${target.line}`);
       }
     } else {
