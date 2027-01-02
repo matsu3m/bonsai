@@ -12,7 +12,7 @@ export type PeriodTarget = {
 };
 
 export type LineKind = "comment" | "prose" | "string";
-export type ExtractedLine = CommentLine & { kind: LineKind };
+export type ExtractedLine = CommentLine & { block: number; kind: LineKind };
 export type Extraction = { lines: ExtractedLine[]; periods: PeriodTarget[] };
 
 const FENCE = /^\s*(?<marker>`{3,}|~{3,})/u;
@@ -122,7 +122,7 @@ export const extractMarkdown = (source: string): Extraction => {
       flush();
       table = undefined;
     } else {
-      lines.push({ kind: "prose", number, offset: 0, text });
+      lines.push({ block: number, kind: "prose", number, offset: 0, text });
 
       if (!TABLE_ROW.test(text)) {
         table = undefined;
@@ -199,7 +199,7 @@ const extractStrings = (
       const start = match.indices?.groups?.title?.[0];
       if (start !== undefined && stringStarts.has(start)) {
         const number = lineStarts.findLastIndex((lineStart) => lineStart <= start) + 1;
-        lines.push({ kind: "string", number, offset: start - (lineStarts[number - 1] ?? 0), text: match.groups?.title ?? "" });
+        lines.push({ block: number, kind: "string", number, offset: start - (lineStarts[number - 1] ?? 0), text: match.groups?.title ?? "" });
       }
     }
   };
@@ -228,7 +228,7 @@ export const extractComments = (
   // 文字列に含まれるコード例を除外するため、コメントの走査時に記録した文字列の開始位置と照合する。
   const stringStarts = titles === undefined ? undefined : new Set<number>();
   for (const block of scanComments(source, syntax, stringStarts)) {
-    lines.push(...block.map((line) => ({ ...line, kind: "comment" as const })));
+    lines.push(...block.map((line) => ({ ...line, block: block[0]?.number ?? line.number, kind: "comment" as const })));
     const last = block.at(-1);
     if (last !== undefined) {
       periods.push({

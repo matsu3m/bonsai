@@ -1,8 +1,7 @@
 import type { Excerpt, Target } from "./review.ts";
-import { checkResults, excerpt, prompt } from "./review.ts";
-import { extract, isSupported } from "../ja-style/analyze.ts";
+import { checkResults, collectTargets, excerpt, prompt } from "./review.ts";
 import { stagedFiles, stagedLines, stagedSnapshot, stagedSource } from "../ja-style/diff.ts";
-import { JAPANESE } from "../ja-style/rules.ts";
+import { isSupported } from "../ja-style/analyze.ts";
 import { parseArgs } from "node:util";
 import { runReviewer } from "./runner.ts";
 
@@ -26,9 +25,7 @@ export const proofread = (args: string[]) => {
   for (const file of stagedFiles().filter((path) => isSupported(path))) {
     const source = stagedSource(file);
     const changed = stagedLines(file);
-    const found = extract(file, source, "proofread")
-      .lines.filter(({ kind, number, text }) => changed.has(number) && (kind === "comment" ? text.trim() !== "" : JAPANESE.test(text)))
-      .map(({ kind, number, text }) => ({ file, kind, line: number, text: text.trim() }));
+    const found = collectTargets(file, source, (line) => changed.has(line));
     if (found.length > 0) {
       excerpts.push({ file, text: excerpt(source, found.map(({ line }) => line)) });
       targets.push(...found);

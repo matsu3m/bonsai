@@ -32,7 +32,7 @@
     "./storybook-review": "./dist/storybook-review/preset.js"
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && node -e \"require('node:fs').copyFileSync('src/proofread/prompt.md', 'dist/proofread/prompt.md')\"",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && node -e \"const fs = require('node:fs'); fs.copyFileSync('src/proofread/prompt.md', 'dist/proofread/prompt.md'); fs.cpSync(fs.realpathSync('src/rules'), 'dist/rules', { recursive: true })\"",
     "prepack": "npm run build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",

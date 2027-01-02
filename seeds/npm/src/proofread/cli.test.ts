@@ -5,8 +5,8 @@ import { expect, onTestFinished, test } from "vitest";
 import { field } from "./review.ts";
 import { tmpdir } from "node:os";
 
-const keep = { id: 0, quote: "", reason: "", suggestion: "", verdict: "keep" };
-const typo = { id: 0, quote: "をを", reason: "duplicate", suggestion: "を", verdict: "rewrite" };
+const keep = { id: 0, quote: "", reason: "", risk: "不具合", suggestion: "", verdict: "keep" };
+const typo = { id: 0, quote: "をを", reason: "duplicate", risk: "", suggestion: "を", verdict: "rewrite" };
 
 const fixture = () => {
   const cwd = mkdtempSync(join(tmpdir(), "proofread-test-"));
@@ -170,16 +170,16 @@ const sent = (log: string): unknown => {
 
 test("blocks comments that should be deleted or rewritten", () => {
   const { git, log, reply, run, write } = fixture();
-  write("a.ts", "// 1 を代入する。\n// eslint-disable-next-line\nconst a = 1;\n");
+  write("a.ts", "// 1 を代入する。\nconst b = 1;\n// eslint-disable-next-line\nconst a = 1;\n");
   git("add", "a.ts");
   reply([
-    { id: 0, quote: "1 を代入する。", reason: "コードの説明", suggestion: "", verdict: "delete" },
-    { id: 1, quote: "eslint-disable-next-line", reason: "理由がない", suggestion: "理由を書く", verdict: "rewrite" },
+    { id: 0, quote: "1 を代入する。", reason: "コードの説明", risk: "", suggestion: "", verdict: "delete" },
+    { id: 1, quote: "eslint-disable-next-line", reason: "理由がない", risk: "", suggestion: "理由を書く", verdict: "rewrite" },
   ]);
   const result = run();
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("a.ts:1 [delete] コードの説明 (1 を代入する。)");
-  expect(result.stderr).toContain("a.ts:2 [rewrite]");
+  expect(result.stderr).toContain("a.ts:3 [rewrite]");
   expect(sent(log)).toHaveLength(2);
 });
 
@@ -187,7 +187,7 @@ test("rejects a deletion without a reason", () => {
   const { git, reply, run, write } = fixture();
   write("a.ts", "// 代入する。\n");
   git("add", "a.ts");
-  reply([{ id: 0, quote: "代入する。", reason: "", suggestion: "", verdict: "delete" }]);
+  reply([{ id: 0, quote: "代入する。", reason: "", risk: "", suggestion: "", verdict: "delete" }]);
   expect(run().status).toBe(2);
 });
 
@@ -222,5 +222,38 @@ test("skips comments that only the merged branch added", () => {
   git("add", "a.ts");
   reply([keep]);
   expect(run().status).toBe(0);
-  expect(sent(log)).toMatchObject([{ line: 2, text: "解消の理由。" }]);
+  expect(sent(log)).toMatchObject([{ line: 2, text: "相手の理由。\n解消の理由。" }]);
+});
+
+test("rejects a kept comment without a consequence of removing it", () => {
+  const { git, reply, run, write } = fixture();
+  write("a.ts", "// 代入する。\n");
+  git("add", "a.ts");
+  reply([{ ...keep, risk: "" }]);
+  expect(run().status).toBe(2);
+});
+
+test("judges a partly changed comment as a whole", () => {
+  const { git, log, reply, run, write } = fixture();
+  write("a.ts", "// 再送すると二重に請求されるため、\n// 再試行する。\npay();\n");
+  git("add", "a.ts");
+  git("commit", "-qm", "first");
+  write("a.ts", "// 再送すると二重に請求されるため、\n// 再試行しない。\npay();\n");
+  git("add", "a.ts");
+  reply([keep]);
+  expect(run().status).toBe(0);
+  expect(sent(log)).toMatchObject([{ line: 2, text: "再送すると二重に請求されるため、\n再試行しない。" }]);
+});
+
+test("sends the same rules that the plugin gives to authors", () => {
+  expect.hasAssertions();
+  const { git, log, reply, run, write } = fixture();
+  write("a.ts", "// 代入する。\n");
+  git("add", "a.ts");
+  reply([keep]);
+  expect(run().status).toBe(0);
+  const request = readFileSync(log, "utf8");
+  for (const file of ["code-comment-style.md", "japanese-style.md"]) {
+    expect(request).toContain(readFileSync(resolve("../plugins/bonsai/rules", file), "utf8"));
+  }
 });
