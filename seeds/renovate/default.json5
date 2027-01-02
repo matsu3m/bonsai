@@ -50,7 +50,6 @@
       "groupName": "github-actions"
     },
     {
-      // CI と Renovate が異なるバージョンの mise で mise.lock を扱うことを防ぐため、同時に更新する。
       "description": "mise 本体も GitHub Actions と同じ PR で更新する",
       "matchManagers": ["custom.regex", "renovate-config"],
       "matchDepNames": ["jdx/mise", "mise"],
