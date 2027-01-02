@@ -21,6 +21,9 @@ try {
   for (const file of ["LICENSE", "README.md"]) {
     assert.equal(readFileSync(join(pack, file), "utf8"), readFileSync(resolve("../..", file), "utf8"));
   }
+  for (const file of ["proofread/prompt.md", "proofread/code-comment-style.md", "proofread/japanese-writing.md"]) {
+    assert.equal(readFileSync(join(pack, "dist", file), "utf8"), readFileSync(join("src", file), "utf8"));
+  }
   for (const name of ["smol-toml", "yaml", "oxfmt", "oxlint", "oxlint-tsgolint"]) {
     symlinkSync(resolve("node_modules", name), join(root, "node_modules", name), "dir");
   }

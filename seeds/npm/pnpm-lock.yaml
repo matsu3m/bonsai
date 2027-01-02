@@ -216,6 +216,9 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
+      yomiyasu:
+        specifier: github:nanaism/yomiyasu#v3.6.1
+        version: https://codeload.github.com/nanaism/yomiyasu/tar.gz/c39bffbcac7461f8d93c4f7c0c379d691ad947bc
 
 packages:
 
@@ -1504,6 +1507,10 @@ packages:
     engines: {node: '>= 14.6'}
     hasBin: true
 
+  yomiyasu@https://codeload.github.com/nanaism/yomiyasu/tar.gz/c39bffbcac7461f8d93c4f7c0c379d691ad947bc:
+    resolution: {gitHosted: true, integrity: sha512-LR+nPyPOq4X6Pxr0EYuRCITteQvIwQr4qKQc6dsiKK2UXrvy8W+iPUDWgc49XEGwpFqfaKHMUI7pdB+q9B1OWA==, tarball: https://codeload.github.com/nanaism/yomiyasu/tar.gz/c39bffbcac7461f8d93c4f7c0c379d691ad947bc}
+    version: 0.0.0
+
 snapshots:
 
   '@emnapi/core@1.11.0':
@@ -2356,3 +2363,5 @@ snapshots:
   why-is-node-running@3.2.1: {}
 
   yaml@2.9.1: {}
+
+  yomiyasu@https://codeload.github.com/nanaism/yomiyasu/tar.gz/c39bffbcac7461f8d93c4f7c0c379d691ad947bc: {}

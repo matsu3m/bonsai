@@ -85,6 +85,8 @@ const titleSyntax = (file: string, syntax: CommentSyntax): TitleSyntax | undefin
   return undefined;
 };
 
+export const isMarkdown = (file: string): boolean => syntaxOf(file)?.kind === "markdown";
+
 export const isSupported = (file: string): boolean => syntaxOf(file) !== undefined;
 
 // 生成物は人が書いた文章ではなく、直しても再生成で戻るため、検査しない。
