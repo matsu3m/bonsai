@@ -7,7 +7,6 @@
   },
   "extensions": {
     "com.openai": {
-      "hooks": "./hooks/hooks.json",
       "interface": {
         "displayName": "Bonsai",
         "shortDescription": "個人用の開発標準",

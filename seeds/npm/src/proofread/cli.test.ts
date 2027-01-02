@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { expect, onTestFinished, test } from "vitest";
@@ -81,12 +81,15 @@ test("leaves spacing checks to ja-style when invoked directly", () => {
   expect(readFileSync(log, "utf8")).toContain("日本語API");
 });
 
-test("runs proofread only after ja-style passes even with parallel pre-commit jobs", () => {
+test("runs ja-style, yomiyasu and proofread in order even with parallel pre-commit jobs", () => {
   const { cwd, git, log, reply, write } = fixture();
   write("package.json", "{}");
   write("lefthook.yml", `extends: [${JSON.stringify(resolve("configs/lefthook/base.yml"))}]\npre-commit:\n  parallel: true\n`);
   write("bonsai", `#!/bin/sh\nexec node "${resolve("src/cli/index.ts")}" "$@"\n`);
   chmodSync(join(cwd, "bonsai"), 0o755);
+  const scripts = join(cwd, ".claude/skills/yomiyasu/scripts");
+  mkdirSync(scripts, { recursive: true });
+  writeFileSync(join(scripts, "yomiyasu_check.py"), 'import sys\nsys.exit("API" not in sys.stdin.buffer.read().decode())\n');
   reply([keep]);
   const check = (text: string) => {
     write("a.md", text);
@@ -100,6 +103,10 @@ test("runs proofread only after ja-style passes even with parallel pre-commit jo
   const invalid = check("日本語API");
   expect(invalid.status).toBe(1);
   expect(invalid.stdout + invalid.stderr).toContain("space-between");
+  expect(existsSync(log)).toBe(false);
+  const unrecorded = check("日本語");
+  expect(unrecorded.status).toBe(1);
+  expect(unrecorded.stdout + unrecorded.stderr).toContain("yomiyasu で校正した記録がない");
   expect(existsSync(log)).toBe(false);
   const valid = check("日本語 API");
   expect(valid.status, valid.stdout + valid.stderr).toBe(0);
@@ -243,19 +250,6 @@ test("judges a partly changed comment as a whole", () => {
   reply([keep]);
   expect(run().status).toBe(0);
   expect(sent(log)).toMatchObject([{ line: 1, text: "再送すると二重に請求されるため、\n再試行しない。" }]);
-});
-
-test("sends the same rules that the plugin gives to authors", () => {
-  expect.hasAssertions();
-  const { git, log, reply, run, write } = fixture();
-  write("a.ts", "// 代入する。\n");
-  git("add", "a.ts");
-  reply([keep]);
-  expect(run().status).toBe(0);
-  const request = readFileSync(log, "utf8");
-  for (const file of ["code-comment-style.md", "japanese-writing.md"]) {
-    expect(request).toContain(readFileSync(resolve("../plugins/bonsai/rules", file), "utf8"));
-  }
 });
 
 test("judges only the changed lines of a renamed file", () => {

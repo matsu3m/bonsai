@@ -17,6 +17,10 @@ const main = async () => {
     const { review } = await import("../storybook-review/cli.ts");
     return review(targets);
   }
+  if (command === "yomiyasu") {
+    const { yomiyasu } = await import("../yomiyasu/cli.ts");
+    return yomiyasu(targets);
+  }
   if (command === "init") {
     const config = { targets: targets.length === 0 ? ["editorconfig"] : targets };
     plan(process.cwd(), config);
@@ -25,7 +29,7 @@ const main = async () => {
     return 0;
   }
   if ((command !== "check" && command !== "sync") || targets.length > 0) {
-    console.error("Usage: bonsai init [editorconfig mise pnpm rust] | check | sync | ja-style | proofread | storybook-review");
+    console.error("Usage: bonsai init [editorconfig mise pnpm rust] | check | sync | ja-style | proofread | storybook-review | yomiyasu");
     return 2;
   }
   const source = read("bonsai.json");

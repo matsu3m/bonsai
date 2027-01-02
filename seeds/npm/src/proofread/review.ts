@@ -82,7 +82,7 @@ export const truncatedComment =
     ];
   };
 
-const instructions = ["prompt.md", "../rules/code-comment-style.md", "../rules/japanese-writing.md"].map(
+const instructions = ["prompt.md", "code-comment-style.md", "japanese-writing.md"].map(
   (file) => new URL(file, import.meta.url),
 );
 

@@ -5,5 +5,7 @@ pre-commit:
         jobs:
           - name: ja-style
             run: pnpm exec bonsai ja-style check --staged
+          - name: yomiyasu
+            run: pnpm exec bonsai yomiyasu --staged
           - name: proofread
             run: pnpm exec bonsai proofread --staged

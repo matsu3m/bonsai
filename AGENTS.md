@@ -31,7 +31,7 @@ mise run setup
 
 ## 日本語の表記と校正
 
-日本語は [文章の規則](seeds/plugins/bonsai/rules/japanese-writing.md) に従って記述する。コードコメントには [コードコメントの規則](seeds/plugins/bonsai/rules/code-comment-style.md) も適用する。
+日本語は [文章の規則](seeds/npm/src/proofread/japanese-writing.md) に従って記述する。コードコメントには [コードコメントの規則](seeds/npm/src/proofread/code-comment-style.md) も適用する。
 
 日本語の文章はすべて `yomiyasu` で校正する。Issue と PR のタイトルには `--doc-type pr` を指定する。その他の文章には、別途指定がある場合を除き `--doc-type formal` を指定する。
 

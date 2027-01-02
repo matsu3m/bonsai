@@ -3,5 +3,7 @@ pre-commit:
   jobs:
     - name: ja-style
       run: node seeds/npm/src/cli/index.ts ja-style check --staged
+    - name: yomiyasu
+      run: node seeds/npm/src/cli/index.ts yomiyasu --staged
     - name: proofread
       run: node seeds/npm/src/cli/index.ts proofread --staged
