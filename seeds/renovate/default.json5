@@ -50,7 +50,12 @@
       "groupName": "github-actions"
     },
     {
-      // 開発標準の変更を早く取り込むため、公開からの日数の経過を待たずに更新する。
+      "description": "mise 本体も GitHub Actions と同じ PR で更新する",
+      "matchManagers": ["custom.regex", "renovate-config"],
+      "matchDepNames": ["jdx/mise", "mise"],
+      "groupName": "github-actions"
+    },
+    {
       "description": "Bonsai は単独の PR とする",
       "matchPackageNames": ["@matsu3m/bonsai"],
       "minimumReleaseAge": null,
