@@ -1,16 +1,59 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "すべてのプリセットに共通する設定",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "timezone": "Asia/Tokyo",
   "minimumReleaseAge": "10 days",
+  "automerge": true,
+  "osvVulnerabilityAlerts": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 6-10 1-7 * 4"]
+  },
   "packageRules": [
     {
-      "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true
+      "description": "TypeScript の依存と開発ツールを 1 つの PR にまとめる",
+      "matchManagers": ["npm", "mise"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchIsBreaking": false,
+      "groupName": "typescript"
     },
     {
+      "description": "TypeScript の依存と開発ツールの pin・digest も同じ PR にまとめる",
+      "matchManagers": ["npm", "mise"],
+      "matchUpdateTypes": ["pin", "digest"],
+      "groupName": "typescript"
+    },
+    {
+      "description": "Rust の依存を 1 つの PR にまとめる",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchIsBreaking": false,
+      "groupName": "rust"
+    },
+    {
+      "description": "Rust の依存の pin・digest も同じ PR にまとめる",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["pin", "digest"],
+      "groupName": "rust"
+    },
+    {
+      // Clippy の検査の失敗によって依存の更新まで止まることを防ぐため、別の PR とする。
+      "description": "Rust のツールチェーンは単独の PR とする",
+      "matchManagers": ["rust-toolchain"],
+      "groupName": "rust toolchain"
+    },
+    {
+      "description": "GitHub Actions を 1 つの PR にまとめる",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions"
+    },
+    {
+      // 開発標準の変更を早く取り込むため、公開からの日数の経過を待たずに更新する。
+      "description": "Bonsai は単独の PR とする",
       "matchPackageNames": ["@matsu3m/bonsai"],
-      "groupName": "bonsai",
-      "automerge": false
+      "minimumReleaseAge": null,
+      "groupName": "bonsai"
     }
   ]
 }
