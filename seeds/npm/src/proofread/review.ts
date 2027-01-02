@@ -1,6 +1,7 @@
 import type { Hunk } from "../ja-style/diff.ts";
 import { JAPANESE } from "../ja-style/rules.ts";
 import type { LineKind } from "../ja-style/extract.ts";
+import { avoidedWords } from "./words.ts";
 import { extract } from "../ja-style/analyze.ts";
 import { readFileSync } from "node:fs";
 
@@ -88,7 +89,9 @@ const instructions = ["prompt.md", "../rules/code-comment-style.md", "../rules/j
 export const prompt = (targets: Target[], excerpts: Excerpt[]) =>
   [
     ...instructions.map((file) => readFileSync(file, "utf8")),
-    "# 入力\n",
+    "# 避けるワード\n",
+    JSON.stringify(avoidedWords),
+    "\n# 入力\n",
     JSON.stringify({ excerpts, targets: targets.map((target, id) => ({ id, ...target })) }),
   ].join("\n");
 
