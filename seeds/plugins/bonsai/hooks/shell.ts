@@ -1,7 +1,7 @@
 const SEPARATORS = new Set([";", "&", "|", "(", ")"]);
 const RESERVED = new Set(["if", "then", "elif", "else", "while", "until", "do", "{", "!", "time"]);
 
-// 閉じていない引用符は、コマンドの範囲を決められないため、例外にする。
+// 閉じていない引用符は、コマンドの範囲を決められないため、例外を投げる。
 export const splitCommands = (text: string): string[][] => {
   const commands: string[][] = [];
   let parts: string[] = [];
