@@ -1,33 +1,25 @@
-import { field, schema } from "./review.ts";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 
-type Reviewer = "claude" | "codex";
+export type Reviewer = "claude" | "codex";
 
-const commandArgs = (reviewer: Reviewer, cwd: string) => {
-  if (reviewer === "claude") {
-    return [
-      "-p",
-      "--model",
-      "fable",
-      "--tools",
-      "",
-      "--strict-mcp-config",
-      "--disable-slash-commands",
-      "--setting-sources",
-      "",
-      "--no-session-persistence",
-      "--output-format",
-      "json",
-      "--json-schema",
-      schema,
-    ];
-  }
-  const path = join(cwd, "schema.json");
-  writeFileSync(path, schema);
-  return [
+const TIMEOUT_MS = 180_000;
+const CONCURRENCY = 4;
+
+const ARGS: Record<Reviewer, string[]> = {
+  claude: [
+    "-p",
+    "--model",
+    "fable",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--disable-slash-commands",
+    "--setting-sources",
+    "",
+    "--no-session-persistence",
+  ],
+  codex: [
     "exec",
     "--sandbox",
     "read-only",
@@ -36,45 +28,58 @@ const commandArgs = (reviewer: Reviewer, cwd: string) => {
     "--ignore-user-config",
     "--ephemeral",
     "--skip-git-repo-check",
-    "--output-schema",
-    path,
     "-",
-  ];
+  ],
 };
 
-export const runReviewer = (reviewer: Reviewer, input: string): unknown => {
-  const cwd = mkdtempSync(join(tmpdir(), "bonsai-proofread-"));
-  try {
-    const result = spawnSync(reviewer, commandArgs(reviewer, cwd), {
-      cwd,
-      encoding: "utf8",
-      env: Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
-      ),
-      input,
-      killSignal: "SIGKILL",
-      timeout: 120_000,
+export const runAgent = (reviewer: Reviewer, prompt: string): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+    const child = spawn(reviewer, ARGS[reviewer], { cwd: tmpdir(), env, stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error("時間切れ"));
+    }, TIMEOUT_MS);
+    child.stdout.on("data", (data: Buffer) => {
+      stdout += data.toString("utf8");
     });
-    if (result.error) {
-      throw result.error;
+    child.stderr.on("data", (data: Buffer) => {
+      stderr += data.toString("utf8");
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) {
+        resolve(stdout);
+      } else {
+        reject(new Error(`終了コード ${code}: ${stderr.slice(0, 300)}`));
+      }
+    });
+    child.stdin.on("error", () => undefined);
+    child.stdin.end(prompt);
+  });
+
+export const runLimited = async <Item, Result>(
+  items: Item[],
+  task: (item: Item) => Promise<Result>,
+): Promise<Result[]> => {
+  const results: Result[] = [];
+  let next = 0;
+  const worker = async () => {
+    for (let index = next; index < items.length; index = next) {
+      next += 1;
+      const item = items[index];
+      if (item !== undefined) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- 同時に実行する数をワーカーの数で制限するため、ワーカー内の逐次実行は意図どおりである。
+        results[index] = await task(item);
+      }
     }
-    if (result.status !== 0) {
-      throw new Error(`${reviewer} failed. Check login, network and sandbox permissions.`);
-    }
-    let response: unknown;
-    try {
-      response = JSON.parse(result.stdout);
-    } catch {
-      throw new Error(`Invalid JSON from ${reviewer}`);
-    }
-    if (reviewer === "codex") {
-      return response;
-    }
-    if (field(response, "is_error") !== false) {
-      throw new Error("Claude failed to complete the review");
-    }
-    return field(response, "structured_output");
-  } finally {
-    rmSync(cwd, { force: true, recursive: true });
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
+  return results;
 };

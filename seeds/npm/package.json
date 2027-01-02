@@ -32,7 +32,7 @@
     "./storybook-review": "./dist/storybook-review/preset.js"
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && node -e \"require('node:fs').copyFileSync('src/proofread/prompt.md', 'dist/proofread/prompt.md')\"",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && node -e \"for (const file of ['ng-words.json', 'reviewer-comment.md', 'reviewer-markdown.md']) require('node:fs').copyFileSync('src/proofread/' + file, 'dist/proofread/' + file)\"",
     "prepack": "npm run build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
