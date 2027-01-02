@@ -81,7 +81,7 @@ test("leaves spacing checks to ja-style when invoked directly", () => {
   expect(readFileSync(log, "utf8")).toContain("日本語API");
 });
 
-test("runs ja-style, yomiyasu and proofread in order even with parallel pre-commit jobs", () => {
+test("runs yomiyasu, ja-style and proofread in order even with parallel pre-commit jobs", () => {
   const { cwd, git, log, reply, write } = fixture();
   write("package.json", "{}");
   write("lefthook.yml", `extends: [${JSON.stringify(resolve("configs/lefthook/base.yml"))}]\npre-commit:\n  parallel: true\n`);
@@ -104,9 +104,10 @@ test("runs ja-style, yomiyasu and proofread in order even with parallel pre-comm
   expect(invalid.status).toBe(1);
   expect(invalid.stdout + invalid.stderr).toContain("space-between");
   expect(existsSync(log)).toBe(false);
-  const unrecorded = check("日本語");
+  const unrecorded = check("日本語DB");
   expect(unrecorded.status).toBe(1);
   expect(unrecorded.stdout + unrecorded.stderr).toContain("yomiyasu で校正した記録がない");
+  expect(unrecorded.stdout + unrecorded.stderr).not.toContain("space-between");
   expect(existsSync(log)).toBe(false);
   const valid = check("日本語 API");
   expect(valid.status, valid.stdout + valid.stderr).toBe(0);
