@@ -4,6 +4,7 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "timezone": "Asia/Tokyo",
   "minimumReleaseAge": "10 days",
+  "prHourlyLimit": 0,
   "automerge": true,
   "osvVulnerabilityAlerts": true,
   "lockFileMaintenance": {
