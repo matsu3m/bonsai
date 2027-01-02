@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const git = (args: string[]): string =>
@@ -38,5 +39,17 @@ export const stagedSource = (file: string) => git(["show", `:${file}`]);
 export const stagedSnapshot = () =>
   git(["diff", "--cached", "--raw", "--no-abbrev", "--no-ext-diff", "--no-textconv", "-z"]);
 
-export const stagedLines = (file: string) =>
-  parseChangedLines(git(["--literal-pathspecs", "diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--", file]));
+const mergeHeads = (): string[] => {
+  const path = git(["rev-parse", "--git-path", "MERGE_HEAD"]).trim();
+  return existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean) : [];
+};
+
+// merge で取り込むブランチ側の変更を検査しないよう、どの親にもない行だけを対象とする。
+export const stagedLines = (file: string): Set<number> => {
+  const [first = new Set<number>(), ...rest] = [[], ...mergeHeads().map((head) => [head])].map((parent) =>
+    parseChangedLines(
+      git(["--literal-pathspecs", "diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", ...parent, "--", file]),
+    ),
+  );
+  return new Set([...first].filter((line) => rest.every((lines) => lines.has(line))));
+};
