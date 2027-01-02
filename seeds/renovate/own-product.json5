@@ -2,13 +2,5 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "SaaS や個人開発など、自分たちのプロダクトとして継続的に育てるリポジトリに使用する",
   "extends": ["github>matsu3m/bonsai//seeds/renovate/default.json5"],
-  "schedule": ["* 1-5 * * 1"],
-  "packageRules": [
-    {
-      "description": "互換性のない更新は Dependency Dashboard で承認した後に PR を作成し、手動でマージする",
-      "matchPackageNames": ["!@matsu3m/bonsai"],
-      "matchIsBreaking": true,
-      "dependencyDashboardApproval": true
-    }
-  ]
+  "schedule": ["* 1-5 * * 1"]
 }

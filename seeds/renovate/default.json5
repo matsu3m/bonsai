@@ -5,27 +5,12 @@
   "minimumReleaseAge": "10 days",
   "timezone": "Asia/Tokyo",
   "osvVulnerabilityAlerts": true,
+  "automerge": true,
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["* 6-10 1-7 * 4"]
   },
   "packageRules": [
-    {
-      "description": "互換性を保つ更新は CI の通過後に自動でマージする",
-      "matchUpdateTypes": ["minor", "patch"],
-      "matchIsBreaking": false,
-      "automerge": true
-    },
-    {
-      "description": "pin・digest・lockFileMaintenance は CI の通過後に自動でマージする",
-      "matchUpdateTypes": ["pin", "digest", "lockFileMaintenance"],
-      "automerge": true
-    },
-    {
-      "description": "major は Dependency Dashboard で承認した後に PR を作成し、手動でマージする",
-      "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true
-    },
     {
       "description": "TypeScript の依存と開発ツールを 1 つの PR にまとめる",
       "matchManagers": ["npm", "mise"],
@@ -64,12 +49,10 @@
       "groupName": "github-actions"
     },
     {
-      // 開発標準の変更を早く取り込むため、公開からの日数の経過と承認を待たずに PR を作成する。
-      "description": "Bonsai は単独の PR とし、手動でマージする",
+      // 開発標準の変更を早く取り込むため、公開からの日数の経過を待たずに更新する。
+      "description": "Bonsai は単独の PR とする",
       "matchPackageNames": ["@matsu3m/bonsai"],
       "minimumReleaseAge": null,
-      "dependencyDashboardApproval": false,
-      "automerge": false,
       "groupName": "bonsai"
     }
   ]
